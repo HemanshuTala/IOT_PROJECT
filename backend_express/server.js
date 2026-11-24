@@ -34,13 +34,19 @@ app.use('/uploads', express.static(uploadsDir));
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://hemanshutalaj_db_user:02eFQrv1pnPXCdai@cluster0.7r8q0cf.mongodb.net/smart_vision_goggles_db?retryWrites=true&w=majority';
 
 console.log('Connecting to MongoDB Atlas...');
-mongoose.connect(MONGODB_URI)
+mongoose.connect(MONGODB_URI, {
+  serverSelectionTimeoutMS: 5000
+})
   .then(() => {
     console.log('✅ Connected to MongoDB Atlas Successfully!');
   })
   .catch((err) => {
     console.error('❌ MongoDB Atlas Connection Error:', err.message);
   });
+
+mongoose.connection.on('error', (err) => {
+  console.error('MongoDB Atlas Runtime Error:', err.message);
+});
 
 // Socket.io Connection Handler
 io.on('connection', (socket) => {
@@ -63,10 +69,13 @@ app.use('/api/caretaker', caretakerRoutes);
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
+  const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+  const stateStr = states[mongoose.connection.readyState] || 'unknown';
   res.json({
     status: 'online',
     server: 'Smart Vision Goggles Express Server',
-    database: mongoose.connection.readyState === 1 ? 'connected' : 'connecting/error',
+    database: stateStr,
+    database_diagnostic: stateStr === 'connected' ? 'MongoDB Atlas is active' : 'Please check MongoDB Atlas Network Access: add 0.0.0.0/0 to allow connections from Render cloud',
     socketClients: io.engine.clientsCount,
     timestamp: new Date().toISOString()
   });

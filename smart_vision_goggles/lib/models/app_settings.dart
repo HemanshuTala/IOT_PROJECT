@@ -14,7 +14,7 @@ class AppSettings {
   bool useOnDeviceModel; // Runs AI vision locally on mobile device (NO SERVER)
 
   AppSettings({
-    this.backendUrl = 'http://10.0.2.2:5000',
+    this.backendUrl = 'https://iot-project-cuo6.onrender.com',
     this.esp32Url = 'http://192.168.1.105:80/capture',
     this.caretakerPhone = '+919876543210',
     this.blindPersonPhone = '+919123456780',
@@ -30,7 +30,7 @@ class AppSettings {
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
     return AppSettings(
-      backendUrl: prefs.getString('backend_url') ?? 'http://10.0.2.2:5000',
+      backendUrl: prefs.getString('backend_url') ?? 'https://iot-project-cuo6.onrender.com',
       esp32Url: prefs.getString('esp32_url') ?? 'http://192.168.1.105:80/capture',
       caretakerPhone: prefs.getString('caretaker_phone') ?? '+919876543210',
       blindPersonPhone: prefs.getString('blind_person_phone') ?? '+919123456780',
