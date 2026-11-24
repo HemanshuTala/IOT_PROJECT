@@ -5,6 +5,9 @@ import '../providers/caretaker_provider.dart';
 import 'blind_person/blind_home_screen.dart';
 import 'caretaker/caretaker_dashboard_screen.dart';
 import 'blind_person/iot_settings_dialog.dart';
+import 'blind_person/model_manager_dialog.dart';
+import 'common/theme_selector_sheet.dart';
+import 'auth/auth_screen.dart';
 
 class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
@@ -16,12 +19,13 @@ class RoleSelectionScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFF090D16),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top Bar: Status + Settings
+              // Top Bar: Status + Theme + Auth + Settings
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -56,32 +60,113 @@ class RoleSelectionScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF131B2E),
-                      padding: const EdgeInsets.all(8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Colors.white12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 20),
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => IotSettingsDialog(
-                          settings: blindProvider.settings,
-                          onSaved: (s) {
-                            blindProvider.updateSettings(s);
-                          },
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Theme Switcher Button
+                      IconButton(
+                        tooltip: "Switch Theme Preset",
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFF131B2E),
+                          padding: const EdgeInsets.all(8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(color: Colors.white12),
+                          ),
                         ),
-                      );
-                    },
+                        icon: const Icon(Icons.palette_outlined, color: Color(0xFFF59E0B), size: 20),
+                        onPressed: () => ThemeSelectorSheet.show(context),
+                      ),
+                      const SizedBox(width: 6),
+                      // Account / Auth Button
+                      IconButton(
+                        tooltip: "Account & Pairing",
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFF131B2E),
+                          padding: const EdgeInsets.all(8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(color: Colors.white12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.person_outline_rounded, color: Color(0xFF38BDF8), size: 20),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AuthScreen(
+                                backendUrl: blindProvider.settings.backendUrl,
+                                onAuthSuccess: () {
+                                  Navigator.pop(context);
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      // IoT Settings Button
+                      IconButton(
+                        tooltip: "IoT & Server Settings",
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFF131B2E),
+                          padding: const EdgeInsets.all(8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(color: Colors.white12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 20),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => IotSettingsDialog(
+                              settings: blindProvider.settings,
+                              onSaved: (s) {
+                                blindProvider.updateSettings(s);
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      // Model Offline Manager Button
+                      IconButton(
+                        tooltip: "Download Moondream AI Model",
+                        style: IconButton.styleFrom(
+                          backgroundColor: blindProvider.isModelDownloaded
+                              ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                              : const Color(0xFF7C2D12).withValues(alpha: 0.3),
+                          padding: const EdgeInsets.all(8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: blindProvider.isModelDownloaded ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                        icon: Icon(
+                          blindProvider.isModelDownloaded ? Icons.check_circle_rounded : Icons.cloud_download_rounded,
+                          color: blindProvider.isModelDownloaded ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => ModelManagerDialog(
+                              settings: blindProvider.settings,
+                              onModelStatusChanged: () => blindProvider.refreshModelStatus(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),
 
-              const Spacer(flex: 1),
+              const SizedBox(height: 14),
 
               // Brand Emblem & Title
               Center(
@@ -133,7 +218,91 @@ class RoleSelectionScreen extends StatelessWidget {
                 ),
               ),
 
-              const Spacer(flex: 2),
+              const SizedBox(height: 14),
+
+              // Moondream AI Model Download Banner
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => ModelManagerDialog(
+                        settings: blindProvider.settings,
+                        onModelStatusChanged: () => blindProvider.refreshModelStatus(),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: blindProvider.isModelDownloaded
+                            ? [const Color(0xFF065F46), const Color(0xFF047857)]
+                            : [const Color(0xFF9A3412), const Color(0xFFD97706)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: blindProvider.isModelDownloaded ? const Color(0xFF34D399) : const Color(0xFFFDE68A),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (blindProvider.isModelDownloaded ? Colors.green : Colors.amber).withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black.withValues(alpha: 0.25),
+                          ),
+                          child: Icon(
+                            blindProvider.isModelDownloaded ? Icons.check_circle_rounded : Icons.cloud_download_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                blindProvider.isModelDownloaded
+                                    ? "MOONDREAM AI: READY (${blindProvider.downloadedModelSizeMb.toStringAsFixed(1)} MB)"
+                                    : "DOWNLOAD MOONDREAM AI (OFFLINE)",
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                blindProvider.isModelDownloaded
+                                    ? "On-device weights loaded. Tap to manage."
+                                    : "Tap here to download Hugging Face model weights.",
+                                style: const TextStyle(color: Colors.white, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 14),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
 
               // Role Card 1: Blind Person Mode
               _buildRoleCard(
@@ -176,7 +345,7 @@ class RoleSelectionScreen extends StatelessWidget {
                 },
               ),
 
-              const Spacer(flex: 2),
+              const SizedBox(height: 24),
 
               // Bottom subtle footer
               const Center(

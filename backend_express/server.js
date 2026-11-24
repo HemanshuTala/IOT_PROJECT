@@ -6,6 +6,8 @@ const path = require('path');
 const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 
+const authRoutes = require('./routes/auth');
+const connectionRoutesInit = require('./routes/connection');
 const visionRoutes = require('./routes/vision');
 const emergencyRoutesInit = require('./routes/emergency');
 const caretakerRoutes = require('./routes/caretaker');
@@ -48,13 +50,23 @@ mongoose.connection.on('error', (err) => {
   console.error('MongoDB Atlas Runtime Error:', err.message);
 });
 
-// Socket.io Connection Handler
+// Socket.io Connection Handler with User/Room management
 io.on('connection', (socket) => {
   console.log(`🔌 Client connected to Socket.io: ${socket.id}`);
 
-  socket.on('join_caretaker', () => {
+  socket.on('join_caretaker', (data) => {
     socket.join('caretakers');
-    console.log(`Caretaker joined room: ${socket.id}`);
+    if (data && data.caretakerId) {
+      socket.join(`caretaker_${data.caretakerId}`);
+    }
+    console.log(`Caretaker joined rooms: caretakers, socket: ${socket.id}`);
+  });
+
+  socket.on('join_child', (data) => {
+    if (data && data.childId) {
+      socket.join(`child_${data.childId}`);
+    }
+    console.log(`Child/Ward joined room: ${socket.id}`);
   });
 
   socket.on('disconnect', () => {
@@ -63,6 +75,8 @@ io.on('connection', (socket) => {
 });
 
 // API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/connection', connectionRoutesInit(io));
 app.use('/api/vision', visionRoutes);
 app.use('/api/emergency', emergencyRoutesInit(io));
 app.use('/api/caretaker', caretakerRoutes);
@@ -73,9 +87,10 @@ app.get('/api/health', (req, res) => {
   const stateStr = states[mongoose.connection.readyState] || 'unknown';
   res.json({
     status: 'online',
-    server: 'Smart Vision Goggles Express Server',
+    server: 'Smart Vision Goggles & Caretaker Guardian Express Backend',
+    features: ['JWT Auth', 'Parent-Child Pairing', 'Moondream VLM', 'Fall Telemetry', 'MongoDB Atlas'],
     database: stateStr,
-    database_diagnostic: stateStr === 'connected' ? 'MongoDB Atlas is active' : 'Please check MongoDB Atlas Network Access: add 0.0.0.0/0 to allow connections from Render cloud',
+    database_diagnostic: stateStr === 'connected' ? 'MongoDB Atlas is active' : 'Please check MongoDB Atlas Network Access: add 0.0.0.0/0',
     socketClients: io.engine.clientsCount,
     timestamp: new Date().toISOString()
   });
@@ -88,5 +103,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Smart Vision Goggles Express Backend Running!`);
   console.log(`📡 Local URL:   http://localhost:${PORT}`);
   console.log(`🌐 Network URL: http://0.0.0.0:${PORT}`);
+  console.log(`🔐 Auth:        http://localhost:${PORT}/api/auth`);
+  console.log(`🔗 Pairing:     http://localhost:${PORT}/api/connection`);
   console.log(`=======================================================`);
 });

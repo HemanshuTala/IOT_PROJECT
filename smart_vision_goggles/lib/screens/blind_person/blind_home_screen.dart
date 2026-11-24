@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 import '../../providers/blind_user_provider.dart';
+import '../../services/iot_sensor_service.dart';
 import 'iot_settings_dialog.dart';
 import 'model_manager_dialog.dart';
 import '../common/theme_selector_sheet.dart';
@@ -29,32 +30,18 @@ class BlindHomeScreen extends StatelessWidget {
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: palette.accent, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: palette.accent.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: FaIcon(FontAwesomeIcons.glasses, color: palette.accent, size: 16),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              "Blind Assistant",
-              style: AppTheme.titleStyle(
-                color: palette.accent,
-                fontWeight: FontWeight.w900,
-                fontSize: 17,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
+        title: Text(
+          "Blind Assistant",
+          style: AppTheme.titleStyle(
+            color: palette.accent,
+            fontWeight: FontWeight.w900,
+            fontSize: 17,
+            letterSpacing: 0.5,
+          ),
         ),
         actions: [
-          // Theme Switcher Button
           IconButton(
-            tooltip: "Change Theme",
+            tooltip: 'Change Theme',
             icon: FaIcon(FontAwesomeIcons.palette, color: palette.accent, size: 17),
             onPressed: () => ThemeSelectorSheet.show(context),
           ),
@@ -248,6 +235,85 @@ class BlindHomeScreen extends StatelessWidget {
 
                     const SizedBox(height: 8),
 
+                    // Prominent Download Moondream AI Model Banner
+                    GestureDetector(
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => ModelManagerDialog(
+                            settings: blindProvider.settings,
+                            onModelStatusChanged: () => blindProvider.refreshModelStatus(),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: blindProvider.isModelDownloaded
+                                ? [const Color(0xFF065F46), const Color(0xFF047857)]
+                                : [const Color(0xFFB45309), const Color(0xFFD97706)],
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: blindProvider.isModelDownloaded ? Colors.greenAccent : const Color(0xFFFDE68A),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (blindProvider.isModelDownloaded ? Colors.green : Colors.amber).withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.black.withValues(alpha: 0.25),
+                              ),
+                              child: Icon(
+                                blindProvider.isModelDownloaded ? Icons.check_circle_rounded : Icons.cloud_download_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    blindProvider.isModelDownloaded
+                                        ? "MOONDREAM AI: INSTALLED (OFFLINE READY)"
+                                        : "DOWNLOAD MOONDREAM AI (OFFLINE)",
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    blindProvider.isModelDownloaded
+                                        ? "Model weights active. Tap to view / manage."
+                                        : "Tap here to download model weights from Hugging Face.",
+                                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 14),
+                          ],
+                        ),
+                      ),
+                    ),
+
                     // Camera Viewport HUD Preview (Phone Camera or ESP32-CAM)
                     Expanded(
                       flex: 3,
@@ -289,7 +355,7 @@ class BlindHomeScreen extends StatelessWidget {
                                       Text(
                                         blindProvider.settings.esp32Url.isNotEmpty
                                             ? "Streaming from ESP32-CAM Goggles\n${blindProvider.settings.esp32Url}"
-                                            : "Camera Ready • Tap anywhere to scan",
+                                            : "Camera Ready â€¢ Tap anywhere to scan",
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: Colors.white.withValues(alpha: 0.75),
@@ -463,7 +529,7 @@ class BlindHomeScreen extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   blindProvider.lastResult?.isHazard == true
-                                      ? "⚠️ HAZARD DETECTED"
+                                      ? "âš ï¸ HAZARD DETECTED"
                                       : "AUDIO NARRATION",
                                   style: AppTheme.monoStyle(
                                     color: blindProvider.lastResult?.isHazard == true
@@ -539,6 +605,31 @@ class BlindHomeScreen extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // 1-Tap Emergency SOS Panic Button
+                    SizedBox(
+                      height: 48,
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFEF4444),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 4,
+                        ),
+                        onPressed: () {
+                          IoTSensorService().triggerSimulatedSOS();
+                          blindProvider.triggerManualSos();
+                        },
+                        icon: const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+                        label: const Text(
+                          "🚨 1-TAP EMERGENCY SOS PANIC",
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                        ),
+                      ),
                     ),
 
                     const SizedBox(height: 8),
@@ -642,7 +733,7 @@ class BlindHomeScreen extends StatelessWidget {
                   .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.15, 1.15)),
               const SizedBox(height: 14),
               const Text(
-                "🚨 FALL DETECTED! 🚨",
+                "ðŸš¨ FALL DETECTED! ðŸš¨",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 26,

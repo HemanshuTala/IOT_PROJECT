@@ -3,8 +3,15 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../providers/caretaker_provider.dart';
 import '../../models/incident.dart';
+import '../../models/iot_telemetry.dart';
+import '../../services/iot_sensor_service.dart';
+import '../../widgets/telemetry_tile.dart';
+import '../../widgets/status_badge.dart';
 import 'incident_detail_screen.dart';
+import 'pair_child_dialog.dart';
+import '../common/twilio_cloud_dialog.dart';
 import '../blind_person/iot_settings_dialog.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class CaretakerDashboardScreen extends StatefulWidget {
   const CaretakerDashboardScreen({super.key});
@@ -54,6 +61,27 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: "Twilio Cloud SMS & Voice Setup",
+            icon: const FaIcon(FontAwesomeIcons.commentSms, color: Color(0xFFF22F46), size: 18),
+            onPressed: () {
+              TwilioCloudDialog.show(
+                context,
+                backendUrl: caretakerProvider.settings.backendUrl,
+                caretakerPhone: caretakerProvider.settings.caretakerPhone,
+              );
+            },
+          ),
+          IconButton(
+            tooltip: "Link New Ward / Child",
+            icon: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF38BDF8)),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (_) => const PairChildDialog(),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
             onPressed: () => caretakerProvider.refreshIncidents(),
           ),
@@ -100,7 +128,7 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
                       value: caretakerProvider.settings.userName.isNotEmpty
                           ? caretakerProvider.settings.userName
                           : "User",
-                      subtitle: caretakerProvider.hasActiveUrgent ? "🚨 FALL ALERT" : "● SAFE & ACTIVE",
+                      subtitle: caretakerProvider.hasActiveUrgent ? "ðŸš¨ FALL ALERT" : "â— SAFE & ACTIVE",
                       statusColor: caretakerProvider.hasActiveUrgent
                           ? const Color(0xFFEF4444)
                           : const Color(0xFF10B981),
@@ -118,6 +146,169 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
                     ),
                   ),
                 ],
+              ),
+
+              const SizedBox(height: 16),
+
+              // Linked Wards / Children Multi-Ward Scaling Strip
+              if (caretakerProvider.linkedChildren.isNotEmpty) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "MONITORED WARDS",
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        foregroundColor: const Color(0xFF38BDF8),
+                      ),
+                      icon: const Icon(Icons.add_link_rounded, size: 16),
+                      label: const Text("Add Code", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => const PairChildDialog(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: caretakerProvider.linkedChildren.length,
+                    separatorBuilder: (context, index) => const SizedBox(width: 8),
+                    itemBuilder: (ctx, idx) {
+                      final child = caretakerProvider.linkedChildren[idx];
+                      final isSelected = caretakerProvider.activeChild?.id == child.id;
+                      return ChoiceChip(
+                        selected: isSelected,
+                        onSelected: (_) => caretakerProvider.switchActiveChild(child.id),
+                        selectedColor: const Color(0xFF38BDF8),
+                        backgroundColor: const Color(0xFF131B2E),
+                        side: BorderSide(
+                          color: isSelected ? const Color(0xFF38BDF8) : Colors.white24,
+                        ),
+                        avatar: Icon(
+                          Icons.circle,
+                          size: 10,
+                          color: child.isSafe ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                        ),
+                        label: Text(
+                          "${child.name} (${child.batteryLevel}%)",
+                          style: TextStyle(
+                            color: isSelected ? Colors.black : Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ] else ...[
+                // Empty state to guide parent to enter pairing code
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF131B2E),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF38BDF8), size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Pair with Child / Ward",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              "Enter pairing code from your child's app",
+                              style: TextStyle(color: Colors.white60, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF38BDF8),
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => const PairChildDialog(),
+                          );
+                        },
+                        child: const Text("Enter Code", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 16),
+
+              // Twilio Automated Cloud SMS & Voice Call Dispatch Hub Card
+              _buildTwilioEmergencyCard(context, caretakerProvider),
+
+              const SizedBox(height: 20),
+
+              // LIVE WEARABLE SENSOR VITALS & TELEMETRY
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "LIVE WEARABLE TELEMETRY (ESP32)",
+                    style: TextStyle(
+                      color: Color(0xFF38BDF8),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  StreamBuilder<IoTTelemetry>(
+                    stream: IoTSensorService().telemetryStream,
+                    initialData: IoTSensorService().currentTelemetry,
+                    builder: (context, snapshot) {
+                      final stat = snapshot.data?.status ?? DeviceSafetyStatus.normal;
+                      return StatusBadge(status: stat);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              StreamBuilder<IoTTelemetry>(
+                stream: IoTSensorService().telemetryStream,
+                initialData: IoTSensorService().currentTelemetry,
+                builder: (context, snapshot) {
+                  final telem = snapshot.data ?? IoTSensorService().currentTelemetry;
+                  return TelemetryGrid(telemetry: telem);
+                },
               ),
 
               const SizedBox(height: 20),
@@ -384,7 +575,7 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
   }
 
   Widget _buildModernIncidentCard(BuildContext context, CaretakerProvider provider, Incident incident) {
-    final String timeAgo = DateFormat('hh:mm a • MMM d').format(incident.timestamp);
+    final String timeAgo = DateFormat('hh:mm a â€¢ MMM d').format(incident.timestamp);
     final String? firstSnapshot = incident.snapshots.isNotEmpty ? incident.snapshots.first : null;
     final isUrgent = incident.status == 'URGENT';
 
@@ -462,7 +653,7 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    "Impact: ${incident.accelMagnitude.toStringAsFixed(1)}G • $timeAgo",
+                    "Impact: ${incident.accelMagnitude.toStringAsFixed(1)}G â€¢ $timeAgo",
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   const SizedBox(height: 3),
@@ -480,6 +671,91 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
             const Icon(Icons.chevron_right, color: Colors.white38, size: 20),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildTwilioEmergencyCard(BuildContext context, CaretakerProvider provider) {
+    final phone = provider.settings.caretakerPhone.isNotEmpty ? provider.settings.caretakerPhone : 'Not configured';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131B2E),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFF22F46).withValues(alpha: 0.35), width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF22F46).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const FaIcon(FontAwesomeIcons.towerBroadcast, color: Color(0xFFF22F46), size: 16),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          "TWILIO CLOUD DISPATCH",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            "LIVE",
+                            style: TextStyle(color: Color(0xFF10B981), fontSize: 9, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      "Automated Voice Call & SMS Alerts • $phone",
+                      style: const TextStyle(color: Colors.white60, fontSize: 11),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFF22F46),
+                  side: const BorderSide(color: Color(0xFFF22F46)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.tune_rounded, size: 14),
+                label: const Text("Console", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                onPressed: () {
+                  TwilioCloudDialog.show(
+                    context,
+                    backendUrl: provider.settings.backendUrl,
+                    caretakerPhone: provider.settings.caretakerPhone,
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

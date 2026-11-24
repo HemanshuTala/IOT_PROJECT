@@ -57,6 +57,7 @@ class BlindUserProvider extends ChangeNotifier {
       onFallDetected: _onFallTriggered,
       impactThreshold: settings.fallImpactThreshold,
     );
+    refreshModelStatus();
   }
 
   void updateSettings(AppSettings newSettings) {

@@ -27,8 +27,12 @@
 const char* ssid = "YOUR_WIFI_OR_PHONE_HOTSPOT";
 const char* password = "YOUR_WIFI_PASSWORD";
 
-// Server endpoint for fall alerts
-const char* backendAlertUrl = "http://192.168.1.100:8000/api/v1/emergency/fall-alert";
+// Target Backend URL for automated fall alerts:
+// Node.js Express (Default Port 5000): "http://<YOUR_IP>:5000/api/emergency/fall-alert"
+// Python FastAPI  (Default Port 8000): "http://<YOUR_IP>:8000/api/v1/emergency/fall-alert"
+const char* backendAlertUrl = "http://192.168.1.100:5000/api/emergency/fall-alert";
+const char* gogglesUserId   = "goggles_device_01";
+const char* gogglesUserName = "Smart Goggles Wearer";
 
 // ==================== MPU6050 I2C Pins ====================
 #define I2C_SDA 14
@@ -187,11 +191,47 @@ void triggerFallEmergency() {
     http.begin(backendAlertUrl);
     http.addHeader("Content-Type", "application/json");
 
-    String jsonPayload = "{\"user_name\":\"Smart Goggles User\",\"accel_magnitude\":" +
-                         String(totalAccelG, 2) + ",\"notes\":\"Detected by ESP32 Smart Goggles Sensor\"}";
+    String jsonPayload = "{\"user_name\":\"" + String(gogglesUserName) + "\"," +
+                         "\"user_id\":\"" + String(gogglesUserId) + "\"," +
+                         "\"accel_magnitude\":" + String(totalAccelG, 2) + "," +
+                         "\"notes\":\"Sudden fall detected by ESP32-CAM Smart Goggles gyroscope\"}";
     int httpResponseCode = http.POST(jsonPayload);
-    Serial.printf("Fall alert POST response: %d\n", httpResponseCode);
+    Serial.printf("Fall alert POST response code: %d\n", httpResponseCode);
     http.end();
+  }
+}
+
+// Multipart MJPEG Stream Boundary Definition
+#define PART_BOUNDARY "123456789000000000000987654321"
+static const char* _STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
+static const char* _STREAM_BOUNDARY = "\r\n--" PART_BOUNDARY "\r\n";
+static const char* _STREAM_PART = "Content-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
+
+// Handler: GET /stream (Continuous MJPEG video stream for Caretaker monitoring)
+void handleStream() {
+  WiFiClient client = server.client();
+  String response = "HTTP/1.1 200 OK\r\n";
+  response += "Content-Type: multipart/x-mixed-replace; boundary=";
+  response += PART_BOUNDARY;
+  response += "\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
+  client.print(response);
+
+  while (client.connected()) {
+    camera_fb_t * fb = esp_camera_fb_get();
+    if (!fb) {
+      break;
+    }
+    client.print(_STREAM_BOUNDARY);
+    char part_buf[64];
+    snprintf(part_buf, 64, _STREAM_PART, fb->len);
+    client.print(part_buf);
+    client.write(fb->buf, fb->len);
+    client.print("\r\n");
+    esp_camera_fb_return(fb);
+
+    readMPU6050();
+    processFallDetection();
+    delay(20);
   }
 }
 
@@ -244,14 +284,22 @@ void setup() {
 
   if (WiFi.status() == WL_CONNECTED) {
     Serial.println("\nWi-Fi Connected!");
-    Serial.print("Goggles Camera Stream URL: http://");
-    Serial.println(WiFi.localIP());
+    Serial.print("Camera Stream URL: http://");
+    Serial.print(WiFi.localIP());
+    Serial.println("/stream");
+    Serial.print("AI Snapshot URL: http://");
+    Serial.print(WiFi.localIP());
+    Serial.println("/capture");
+    Serial.print("Sensor Status URL: http://");
+    Serial.print(WiFi.localIP());
+    Serial.println("/status");
   } else {
     Serial.println("\nWi-Fi connection failed. Operating in offline sensor mode.");
   }
 
   server.on("/capture", HTTP_GET, handleCapture);
   server.on("/status", HTTP_GET, handleStatus);
+  server.on("/stream", HTTP_GET, handleStream);
   server.begin();
 }
 

@@ -211,4 +211,16 @@ class EmergencyService {
       return {'success': false, 'error': e.toString()};
     }
   }
+
+  /// Get live Twilio service status from backend
+  Future<Map<String, dynamic>> getTwilioStatus() async {
+    final uri = Uri.parse('$backendUrl/api/emergency/twilio/status');
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+    } catch (_) {}
+    return {'success': false, 'twilio': {'isReady': false}};
+  }
 }

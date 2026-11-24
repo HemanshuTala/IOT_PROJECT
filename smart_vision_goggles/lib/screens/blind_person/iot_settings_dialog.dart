@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../models/app_settings.dart';
+import '../../services/emergency_service.dart';
 import '../../utils/app_theme.dart';
 
 class IotSettingsDialog extends StatefulWidget {
@@ -24,9 +25,12 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
   late TextEditingController _caretakerPhoneCtrl;
   late TextEditingController _blindPhoneCtrl;
   late TextEditingController _userNameCtrl;
+  late TextEditingController _twilioAccountSidCtrl;
+  late TextEditingController _twilioPhoneCtrl;
   late bool _usePhoneCamera;
   late bool _useOnDeviceModel;
   late double _fallThreshold;
+  bool _isTestingTwilio = false;
 
   @override
   void initState() {
@@ -36,6 +40,8 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
     _caretakerPhoneCtrl = TextEditingController(text: widget.settings.caretakerPhone);
     _blindPhoneCtrl = TextEditingController(text: widget.settings.blindPersonPhone);
     _userNameCtrl = TextEditingController(text: widget.settings.userName);
+    _twilioAccountSidCtrl = TextEditingController();
+    _twilioPhoneCtrl = TextEditingController();
     _usePhoneCamera = widget.settings.usePhoneCamera;
     _useOnDeviceModel = widget.settings.useOnDeviceModel;
     _fallThreshold = widget.settings.fallImpactThreshold;
@@ -48,6 +54,8 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
     _caretakerPhoneCtrl.dispose();
     _blindPhoneCtrl.dispose();
     _userNameCtrl.dispose();
+    _twilioAccountSidCtrl.dispose();
+    _twilioPhoneCtrl.dispose();
     super.dispose();
   }
 
@@ -359,15 +367,81 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                         ),
                         const SizedBox(width: 8),
                         const Text(
-                          "Twilio API Key Attached",
+                          "Twilio API Key Attached (SK9a...)",
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      "• Auto-dispatches emergency SMS with live GPS Maps\n• Auto-calls parent phone with Text-to-Speech voice",
+                      "• Automated emergency SMS with live GPS Maps\n• Automated Text-To-Speech voice calls to Caretaker",
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11, height: 1.4),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildInputField(
+                      palette: palette,
+                      label: "Twilio Account SID (Starts with AC)",
+                      controller: _twilioAccountSidCtrl,
+                      hintText: "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                      icon: Icons.key_rounded,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildInputField(
+                      palette: palette,
+                      label: "Twilio Virtual Phone Number",
+                      controller: _twilioPhoneCtrl,
+                      hintText: "+1234567890",
+                      icon: Icons.phone_callback_rounded,
+                      keyboardType: TextInputType.phone,
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: palette.accent,
+                          side: BorderSide(color: palette.accent),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        onPressed: _isTestingTwilio
+                            ? null
+                            : () async {
+                                final to = _caretakerPhoneCtrl.text.trim();
+                                if (to.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text("Please enter Caretaker Phone Number above.")),
+                                  );
+                                  return;
+                                }
+
+                                setState(() => _isTestingTwilio = true);
+                                final svc = EmergencyService(backendUrl: _backendCtrl.text.trim());
+                                final res = await svc.sendTwilioTestSms(to);
+                                if (!mounted) return;
+                                setState(() => _isTestingTwilio = false);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      backgroundColor: palette.bgCard,
+                                      content: Text(
+                                        res['sent'] == true
+                                            ? "✅ Twilio SMS sent to $to!"
+                                            : "Twilio Notice: ${res['messageContent'] ?? res['error'] ?? 'Active in simulation'}",
+                                        style: const TextStyle(color: Colors.white),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                        icon: _isTestingTwilio
+                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.send_rounded, size: 16),
+                        label: const Text(
+                          "TEST TWILIO CLOUD SMS",
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -470,6 +544,12 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                         widget.settings.fallImpactThreshold = _fallThreshold;
                         widget.settings.themeName = themeController.currentPreset.id;
                         await widget.settings.save();
+                        if (_twilioAccountSidCtrl.text.trim().isNotEmpty || _twilioPhoneCtrl.text.trim().isNotEmpty) {
+                          EmergencyService(backendUrl: _backendCtrl.text.trim()).updateTwilioConfig(
+                            accountSid: _twilioAccountSidCtrl.text.trim(),
+                            twilioPhoneNumber: _twilioPhoneCtrl.text.trim(),
+                          );
+                        }
                         widget.onSaved(widget.settings);
                         if (context.mounted) Navigator.pop(context);
                       },

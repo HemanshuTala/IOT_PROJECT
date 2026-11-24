@@ -7,6 +7,19 @@ const incidentSchema = new mongoose.Schema({
     unique: true,
     index: true
   },
+  // The Blind User / Child who experienced the fall
+  childId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+    index: true
+  },
+  // Caretaker(s) linked to this child at the time of the fall
+  caretakerIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    index: true
+  }],
   userName: {
     type: String,
     default: 'Visually Impaired User'
@@ -17,7 +30,8 @@ const incidentSchema = new mongoose.Schema({
   },
   timestamp: {
     type: Date,
-    default: Date.now
+    default: Date.now,
+    index: true
   },
   latitude: {
     type: Number,
@@ -54,7 +68,18 @@ const incidentSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['URGENT', 'ACKNOWLEDGED', 'RESOLVED'],
-    default: 'URGENT'
+    default: 'URGENT',
+    index: true
+  },
+  acknowledgedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  resolvedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
   },
   emergencyCallTriggered: {
     type: Boolean,

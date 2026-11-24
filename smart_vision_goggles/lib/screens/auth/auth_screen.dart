@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../services/auth_service.dart';
+import '../../services/connection_service.dart';
 import '../../utils/app_theme.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -33,6 +33,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _pairingCodeCtrl = TextEditingController();
 
   // Child quick login controller
   final _childNameCtrl = TextEditingController(text: 'Alex (Ward)');
@@ -56,6 +57,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _emailCtrl.dispose();
+    _pairingCodeCtrl.dispose();
     _childNameCtrl.dispose();
     _childPhoneCtrl.dispose();
     super.dispose();
@@ -89,6 +91,17 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           identifier: _phoneOrEmailCtrl.text.trim(),
           password: _passwordCtrl.text.trim(),
         );
+      }
+
+      // Automatically pair with child code if provided during login/registration
+      if (_pairingCodeCtrl.text.trim().isNotEmpty && authService.token != null) {
+        try {
+          await connectionService.pairWithChild(
+            backendUrl: widget.backendUrl,
+            token: authService.token!,
+            pairingCode: _pairingCodeCtrl.text.trim(),
+          );
+        } catch (_) {}
       }
 
       if (mounted) {
@@ -289,6 +302,18 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
             icon: Icons.lock_rounded,
             hint: "••••••••",
             obscureText: true,
+          ),
+
+          const SizedBox(height: 12),
+
+          // Optional Child Pairing Code for immediate family linking
+          _buildTextField(
+            palette: palette,
+            label: "Child Pairing Code (Optional)",
+            controller: _pairingCodeCtrl,
+            icon: Icons.qr_code_2_rounded,
+            hint: "e.g. 784219 (shown on child's goggles)",
+            keyboardType: TextInputType.text,
           ),
 
           const SizedBox(height: 24),

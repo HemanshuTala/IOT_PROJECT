@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../models/incident.dart';
 import '../../providers/caretaker_provider.dart';
+import '../../services/emergency_service.dart';
 import '../../utils/app_theme.dart';
 
 class IncidentDetailScreen extends StatefulWidget {
@@ -356,7 +357,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                     value: "${incident.accelMagnitude.toStringAsFixed(2)} G",
                     subtext: incident.accelMagnitude > 2.5 ? "High Impact Fall" : "Moderate Impact",
                     valueColor: incident.accelMagnitude > 2.5 ? palette.alertRed : palette.accent,
-                    icon: FontAwesomeIcons.bolt,
+                    iconWidget: FaIcon(FontAwesomeIcons.bolt, size: 14, color: incident.accelMagnitude > 2.5 ? palette.alertRed : palette.accent),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -367,7 +368,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                     value: "${incident.gyroPitch.toStringAsFixed(1)}°",
                     subtext: "Forward / Backward Tilt",
                     valueColor: palette.accentSecondary,
-                    icon: FontAwesomeIcons.arrowsUpDown,
+                    iconWidget: FaIcon(FontAwesomeIcons.arrowsUpDown, size: 14, color: palette.accentSecondary),
                   ),
                 ),
               ],
@@ -384,7 +385,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                     value: "${incident.gyroRoll.toStringAsFixed(1)}°",
                     subtext: "Lateral Tilt Angle",
                     valueColor: palette.accentSecondary,
-                    icon: FontAwesomeIcons.arrowsLeftRight,
+                    iconWidget: FaIcon(FontAwesomeIcons.arrowsLeftRight, size: 14, color: palette.accentSecondary),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -395,7 +396,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                     value: "MPU-6050",
                     subtext: "Smart Glasses Telemetry",
                     valueColor: palette.successEmerald,
-                    icon: FontAwesomeIcons.glasses,
+                    iconWidget: FaIcon(FontAwesomeIcons.glasses, size: 14, color: palette.successEmerald),
                   ),
                 ),
               ],
@@ -651,7 +652,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
     required String value,
     required String subtext,
     required Color valueColor,
-    required IconData icon,
+    required Widget iconWidget,
   }) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -674,7 +675,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              FaIcon(icon, size: 14, color: valueColor),
+              iconWidget,
             ],
           ),
           const SizedBox(height: 6),
