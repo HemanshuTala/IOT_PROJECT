@@ -12,6 +12,7 @@ class AppSettings {
   double fallImpactThreshold; // in G (e.g. 2.8G)
   bool usePhoneCamera;
   bool useOnDeviceModel; // Runs AI vision locally on mobile device (NO SERVER)
+  String googleDriveModelUrl; // Google Drive or direct link to model weights
 
   AppSettings({
     this.backendUrl = 'https://iot-project-cuo6.onrender.com',
@@ -25,6 +26,7 @@ class AppSettings {
     this.fallImpactThreshold = 2.8,
     this.usePhoneCamera = true,
     this.useOnDeviceModel = true,
+    this.googleDriveModelUrl = '',
   });
 
   static Future<AppSettings> load() async {
@@ -41,6 +43,7 @@ class AppSettings {
       fallImpactThreshold: prefs.getDouble('fall_threshold') ?? 2.8,
       usePhoneCamera: prefs.getBool('use_phone_camera') ?? true,
       useOnDeviceModel: prefs.getBool('use_on_device_model') ?? true,
+      googleDriveModelUrl: prefs.getString('google_drive_model_url') ?? '',
     );
   }
 
@@ -57,5 +60,6 @@ class AppSettings {
     await prefs.setDouble('fall_threshold', fallImpactThreshold);
     await prefs.setBool('use_phone_camera', usePhoneCamera);
     await prefs.setBool('use_on_device_model', useOnDeviceModel);
+    await prefs.setString('google_drive_model_url', googleDriveModelUrl);
   }
 }

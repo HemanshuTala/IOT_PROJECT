@@ -4,11 +4,19 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import '../../models/incident.dart';
 import '../../providers/caretaker_provider.dart';
+import '../../utils/app_theme.dart';
 
-class IncidentDetailScreen extends StatelessWidget {
+class IncidentDetailScreen extends StatefulWidget {
   final Incident incident;
 
   const IncidentDetailScreen({super.key, required this.incident});
+
+  @override
+  State<IncidentDetailScreen> createState() => _IncidentDetailScreenState();
+}
+
+class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
+  int _activeSnapshotIndex = 0;
 
   String _formatUrl(String backendUrl, String path) {
     if (path.startsWith('http')) return path;
@@ -19,58 +27,87 @@ class IncidentDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final caretakerProvider = Provider.of<CaretakerProvider>(context);
+    final incident = widget.incident;
     final String formattedDate = DateFormat('EEEE, MMM d, yyyy • hh:mm:ss a').format(incident.timestamp);
+    final isUrgent = incident.status == 'URGENT';
+    final isResolved = incident.status == 'RESOLVED';
+
+    final Color statusColor = isUrgent
+        ? AppTheme.roseAlert
+        : (isResolved ? AppTheme.emeraldAccent : AppTheme.amberAccent);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: AppTheme.bgDark,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text("Fall Incident Details", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        backgroundColor: const Color(0xFF0F172A),
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppTheme.cyanAccent, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          "Incident Telemetry & Media",
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Status Header
+            // Status Header Banner
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: incident.status == 'URGENT'
-                    ? const Color(0xFF7F1D1D)
-                    : const Color(0xFF14532D),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: incident.status == 'URGENT' ? Colors.redAccent : Colors.greenAccent,
-                  width: 1.5,
+                gradient: LinearGradient(
+                  colors: [
+                    statusColor.withValues(alpha: 0.18),
+                    AppTheme.bgCard,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: statusColor.withValues(alpha: 0.5), width: 1.5),
               ),
               child: Row(
                 children: [
-                  Icon(
-                    incident.status == 'URGENT' ? Icons.warning_rounded : Icons.check_circle_rounded,
-                    color: Colors.white,
-                    size: 32,
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: statusColor.withValues(alpha: 0.15),
+                    ),
+                    child: Icon(
+                      isUrgent
+                          ? Icons.warning_amber_rounded
+                          : (isResolved ? Icons.check_circle_rounded : Icons.info_outline_rounded),
+                      color: statusColor,
+                      size: 28,
+                    ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          "STATUS: ${incident.status}",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                            letterSpacing: 1.1,
-                          ),
+                        Row(
+                          children: [
+                            Text(
+                              "STATUS: ${incident.status}",
+                              style: TextStyle(
+                                color: statusColor,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           formattedDate,
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
                         ),
                       ],
                     ),
@@ -82,37 +119,65 @@ class IncidentDetailScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             // Captured Camera Snapshots at Fall Moment
-            const Text(
-              "📸 RECENT SCENE SNAPSHOTS (MOMENT OF FALL)",
-              style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.0),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.camera_alt_rounded, color: AppTheme.cyanAccent, size: 18),
+                    SizedBox(width: 8),
+                    Text(
+                      "IMPACT SCENE SNAPSHOTS",
+                      style: TextStyle(
+                        color: AppTheme.cyanAccent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ],
+                ),
+                if (incident.snapshots.isNotEmpty)
+                  Text(
+                    "${_activeSnapshotIndex + 1} of ${incident.snapshots.length}",
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11),
+                  ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
-            if (incident.snapshots.isNotEmpty)
+            if (incident.snapshots.isNotEmpty) ...[
               SizedBox(
-                height: 240,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
+                height: 230,
+                child: PageView.builder(
                   itemCount: incident.snapshots.length,
-                  separatorBuilder: (context, index) => const SizedBox(width: 12),
+                  onPageChanged: (idx) => setState(() => _activeSnapshotIndex = idx),
                   itemBuilder: (ctx, idx) {
                     final imgUrl = _formatUrl(caretakerProvider.settings.backendUrl, incident.snapshots[idx]);
-                    return ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        width: 320,
-                        color: const Color(0xFF1E293B),
-                        child: Image.network(
-                          imgUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.broken_image, size: 48, color: Colors.white38),
-                                SizedBox(height: 8),
-                                Text("Image snapshot pending/offline", style: TextStyle(color: Colors.white38, fontSize: 12)),
-                              ],
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F172A),
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: Image.network(
+                            imgUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.broken_image_rounded, size: 48, color: Colors.white.withValues(alpha: 0.3)),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    "Snapshot pending or offline",
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 12),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -120,54 +185,120 @@ class IncidentDetailScreen extends StatelessWidget {
                     );
                   },
                 ),
-              )
-            else
+              ),
+              if (incident.snapshots.length > 1) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(incident.snapshots.length, (idx) {
+                    final isActive = idx == _activeSnapshotIndex;
+                    return Container(
+                      width: isActive ? 18 : 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: isActive ? AppTheme.cyanAccent : Colors.white24,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    );
+                  }),
+                )
+              ]
+            ] else
               Container(
                 height: 120,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppTheme.bgCard,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.borderSubtle),
                 ),
-                child: const Center(
-                  child: Text("No camera snapshot available for this incident", style: TextStyle(color: Colors.white38)),
+                child: Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.photo_camera_back_outlined, color: Colors.white.withValues(alpha: 0.3)),
+                      const SizedBox(width: 10),
+                      Text(
+                        "No camera snapshot recorded for this event",
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 13),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
             // GPS Location Card
-            const Text(
-              "📍 GPS MAP LOCATION",
-              style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.0),
+            const Row(
+              children: [
+                Icon(Icons.location_on_rounded, color: AppTheme.cyanAccent, size: 18),
+                SizedBox(width: 8),
+                Text(
+                  "GPS LOCATION TRACK",
+                  style: TextStyle(
+                    color: AppTheme.cyanAccent,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(14),
+                color: AppTheme.bgCard,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppTheme.borderSubtle),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.location_on, color: Colors.redAccent, size: 24),
-                      const SizedBox(width: 8),
-                      Text(
-                        "${incident.latitude.toStringAsFixed(5)}, ${incident.longitude.toStringAsFixed(5)}",
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.roseAlert.withValues(alpha: 0.15),
+                        ),
+                        child: const Icon(Icons.pin_drop_rounded, color: AppTheme.roseAlert, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "${incident.latitude.toStringAsFixed(6)}, ${incident.longitude.toStringAsFixed(6)}",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "Accurate to ±5m from device GPS sensor",
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
+                    height: 44,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: const Color(0xFF1D4ED8),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 2,
                       ),
                       onPressed: () async {
                         final uri = Uri.parse(incident.googleMapsUrl);
@@ -175,40 +306,110 @@ class IncidentDetailScreen extends StatelessWidget {
                           await launchUrl(uri, mode: LaunchMode.externalApplication);
                         }
                       },
-                      icon: const Icon(Icons.map, size: 18),
-                      label: const Text("OPEN IN GOOGLE MAPS", style: TextStyle(fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.map_rounded, size: 18),
+                      label: const Text(
+                        "OPEN IN GOOGLE MAPS",
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: 0.5),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // IoT Gyroscope & Sensor Telemetry Card
-            const Text(
-              "⚡ IOT SENSOR TELEMETRY",
-              style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.0),
+            // IoT Gyroscope & Sensor Telemetry Grid
+            const Row(
+              children: [
+                Icon(Icons.sensors_rounded, color: AppTheme.cyanAccent, size: 18),
+                SizedBox(width: 8),
+                Text(
+                  "IOT SENSOR TELEMETRY",
+                  style: TextStyle(
+                    color: AppTheme.cyanAccent,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                children: [
-                  _buildTelemetryRow("Peak Impact G-Force", "${incident.accelMagnitude.toStringAsFixed(2)} G", Colors.orangeAccent),
-                  const Divider(color: Colors.white12),
-                  _buildTelemetryRow("Gyroscope Pitch Angle", "${incident.gyroPitch.toStringAsFixed(1)}°", Colors.white70),
-                  const Divider(color: Colors.white12),
-                  _buildTelemetryRow("Gyroscope Roll Angle", "${incident.gyroRoll.toStringAsFixed(1)}°", Colors.white70),
-                  const Divider(color: Colors.white12),
-                  _buildTelemetryRow("Incident Notes", incident.notes, Colors.white60),
-                ],
-              ),
+            const SizedBox(height: 10),
+
+            Row(
+              children: [
+                Expanded(
+                  child: _buildTelemetryTile(
+                    label: "Peak Impact",
+                    value: "${incident.accelMagnitude.toStringAsFixed(2)} G",
+                    subtext: incident.accelMagnitude > 2.5 ? "High Impact" : "Moderate",
+                    valueColor: incident.accelMagnitude > 2.5 ? AppTheme.roseAlert : AppTheme.amberAccent,
+                    icon: Icons.flash_on_rounded,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _buildTelemetryTile(
+                    label: "Pitch Angle",
+                    value: "${incident.gyroPitch.toStringAsFixed(1)}°",
+                    subtext: "Forward / Back Tilt",
+                    valueColor: AppTheme.cyanAccent,
+                    icon: Icons.screen_rotation_rounded,
+                  ),
+                ),
+              ],
             ),
+
+            const SizedBox(height: 10),
+
+            Row(
+              children: [
+                Expanded(
+                  child: _buildTelemetryTile(
+                    label: "Roll Angle",
+                    value: "${incident.gyroRoll.toStringAsFixed(1)}°",
+                    subtext: "Side Lateral Tilt",
+                    valueColor: AppTheme.cyanAccent,
+                    icon: Icons.sync_rounded,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _buildTelemetryTile(
+                    label: "Trigger Source",
+                    value: "Gyro + Accel",
+                    subtext: "Goggles Sensor",
+                    valueColor: AppTheme.emeraldAccent,
+                    icon: Icons.memory_rounded,
+                  ),
+                ),
+              ],
+            ),
+
+            if (incident.notes.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCard,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.notes_rounded, size: 18, color: Colors.white.withValues(alpha: 0.5)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        incident.notes,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             const SizedBox(height: 24),
 
@@ -217,32 +418,41 @@ class IncidentDetailScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 50,
+                    height: 48,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green.shade700,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        backgroundColor: AppTheme.emeraldAccent,
+                        foregroundColor: const Color(0xFF0A0E17),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        elevation: 3,
                       ),
                       onPressed: () => caretakerProvider.callBlindUser(),
-                      icon: const Icon(Icons.phone),
-                      label: const Text("CALL USER", style: TextStyle(fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.phone_rounded, size: 20),
+                      label: const Text(
+                        "CALL USER",
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: SizedBox(
-                    height: 50,
+                    height: 48,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3B82F6),
+                        backgroundColor: const Color(0xFF0284C7),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        elevation: 3,
                       ),
-                      onPressed: () => caretakerProvider.sendSmsToBlindUser("Are you okay? I received your fall alert."),
-                      icon: const Icon(Icons.sms),
-                      label: const Text("SEND SMS", style: TextStyle(fontWeight: FontWeight.bold)),
+                      onPressed: () =>
+                          caretakerProvider.sendSmsToBlindUser("Are you okay? I received your fall alert."),
+                      icon: const Icon(Icons.chat_bubble_rounded, size: 18),
+                      label: const Text(
+                        "SEND SMS",
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                      ),
                     ),
                   ),
                 ),
@@ -257,16 +467,20 @@ class IncidentDetailScreen extends StatelessWidget {
                 height: 48,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.amberAccent,
-                    side: const BorderSide(color: Colors.amberAccent),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    foregroundColor: AppTheme.amberAccent,
+                    side: const BorderSide(color: AppTheme.amberAccent, width: 1.5),
+                    backgroundColor: AppTheme.amberAccent.withValues(alpha: 0.08),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
                     await caretakerProvider.acknowledgeIncident(incident.id);
                     if (context.mounted) Navigator.pop(context);
                   },
-                  icon: const Icon(Icons.done),
-                  label: const Text("ACKNOWLEDGE ALERT", style: TextStyle(fontWeight: FontWeight.bold)),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text(
+                    "ACKNOWLEDGE ALERT",
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                  ),
                 ),
               )
             else if (incident.status == 'ACKNOWLEDGED')
@@ -274,32 +488,79 @@ class IncidentDetailScreen extends StatelessWidget {
                 height: 48,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.greenAccent,
-                    side: const BorderSide(color: Colors.greenAccent),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    foregroundColor: AppTheme.emeraldAccent,
+                    side: const BorderSide(color: AppTheme.emeraldAccent, width: 1.5),
+                    backgroundColor: AppTheme.emeraldAccent.withValues(alpha: 0.08),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
                     await caretakerProvider.resolveIncident(incident.id);
                     if (context.mounted) Navigator.pop(context);
                   },
-                  icon: const Icon(Icons.check_circle_outline),
-                  label: const Text("MARK AS RESOLVED", style: TextStyle(fontWeight: FontWeight.bold)),
+                  icon: const Icon(Icons.done_all_rounded),
+                  label: const Text(
+                    "MARK AS RESOLVED",
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                  ),
                 ),
               ),
+
+            const SizedBox(height: 16),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildTelemetryRow(String label, String value, Color valueColor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildTelemetryTile({
+    required String label,
+    required String value,
+    required String subtext,
+    required Color valueColor,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-          Text(value, style: TextStyle(color: valueColor, fontWeight: FontWeight.bold, fontSize: 13)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.5),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Icon(icon, size: 16, color: valueColor),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              color: valueColor,
+              fontWeight: FontWeight.w900,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtext,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.4),
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );

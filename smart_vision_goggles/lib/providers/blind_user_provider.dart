@@ -7,6 +7,7 @@ import '../models/vision_result.dart';
 import '../services/tts_service.dart';
 import '../services/moondream_api_service.dart';
 import '../services/on_device_vision_service.dart';
+import '../services/model_download_service.dart';
 import '../services/fall_detection_service.dart';
 import '../services/emergency_service.dart';
 import '../services/location_service.dart';
@@ -15,6 +16,7 @@ class BlindUserProvider extends ChangeNotifier {
   AppSettings settings = AppSettings();
   final TtsService tts = TtsService();
   final OnDeviceVisionService onDeviceVision = OnDeviceVisionService();
+  final ModelDownloadService modelDownload = ModelDownloadService();
 
   cam.CameraController? cameraController;
   List<cam.CameraDescription> cameraList = [];
@@ -27,6 +29,10 @@ class BlindUserProvider extends ChangeNotifier {
   bool isAnalyzing = false;
   VisionResult? lastResult;
   String currentStatusMessage = "Ready. Tap screen to inspect ahead.";
+
+  // Model download & storage state
+  bool isModelDownloaded = false;
+  double downloadedModelSizeMb = 0.0;
 
   // Fall Alarm Countdown State
   bool isFallCountdownActive = false;
@@ -54,6 +60,7 @@ class BlindUserProvider extends ChangeNotifier {
     settings = await AppSettings.load();
     await tts.init();
     await onDeviceVision.initModel();
+    await refreshModelStatus();
     await _initCamera();
 
     fallDetector = FallDetectionService(
@@ -62,8 +69,16 @@ class BlindUserProvider extends ChangeNotifier {
     );
     fallDetector.start();
 
-    final modelMode = settings.useOnDeviceModel ? "On-Device Offline Vision" : "Connected Vision";
-    await tts.speak("Blind Assistive Vision Activated. $modelMode ready. Tap anywhere to analyze ahead.");
+    final modelStatusText = isModelDownloaded
+        ? "On-Device Moondream weights loaded."
+        : "On-Device vision active.";
+    await tts.speak("Smart Vision Goggles Activated. $modelStatusText Tap anywhere to inspect ahead.");
+    notifyListeners();
+  }
+
+  Future<void> refreshModelStatus() async {
+    isModelDownloaded = await modelDownload.isModelDownloaded();
+    downloadedModelSizeMb = await modelDownload.getDownloadedModelSizeMb();
     notifyListeners();
   }
 

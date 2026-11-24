@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/app_settings.dart';
+import '../../utils/app_theme.dart';
 
 class IotSettingsDialog extends StatefulWidget {
   final AppSettings settings;
@@ -48,177 +49,372 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
     super.dispose();
   }
 
+  String _getSensitivityLabel(double val) {
+    if (val < 2.0) return "High Sensitivity (Triggers easily)";
+    if (val <= 2.8) return "Balanced (Recommended for daily use)";
+    return "Firm Impact Only (Reduces false alarms)";
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: const Color(0xFF1E293B),
-      title: const Row(
-        children: [
-          Icon(Icons.settings_input_antenna, color: Color(0xFF38BDF8)),
-          SizedBox(width: 8),
-          Text("AI & IoT Settings", style: TextStyle(color: Colors.white, fontSize: 18)),
-        ],
+    return Dialog(
+      backgroundColor: AppTheme.bgCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: AppTheme.borderSubtle),
       ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ON-DEVICE EMBEDDED MODEL TOGGLE
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _useOnDeviceModel ? const Color(0xFF064E3B) : const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _useOnDeviceModel ? Colors.greenAccent : Colors.white24,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 480),
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
-                        child: Text(
-                          "📱 EMBEDDED ON-DEVICE AI",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13,
-                          ),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.cyanAccent.withValues(alpha: 0.15),
                         ),
+                        child: const Icon(Icons.tune_rounded, color: AppTheme.cyanAccent, size: 20),
                       ),
-                      Switch(
-                        value: _useOnDeviceModel,
-                        activeThumbColor: Colors.greenAccent,
-                        activeTrackColor: Colors.green.shade900,
-                        onChanged: (v) => setState(() => _useOnDeviceModel = v),
+                      const SizedBox(width: 10),
+                      const Text(
+                        "System & Hardware Setup",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _useOnDeviceModel
-                        ? "✅ Vision model runs 100% on phone CPU/NPU. Zero server needed for vision!"
-                        : "🌐 Vision calls Express / Moondream server.",
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 20),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
 
-            const Text("Express Backend URL (Caretaker Alerts & MongoDB)",
-                style: TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _backendCtrl,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFF0F172A),
-                hintText: "http://192.168.1.100:5000",
-                hintStyle: const TextStyle(color: Colors.white30),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 16),
 
-            const Text("ESP32-CAM Goggles URL", style: TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _esp32Ctrl,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFF0F172A),
-                hintText: "http://192.168.1.105/capture",
-                hintStyle: const TextStyle(color: Colors.white30),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-            const SizedBox(height: 12),
+              // SECTION 1: AI VISION PROCESSING ENGINE
+              _buildSectionTitle("AI VISION ENGINE"),
+              const SizedBox(height: 8),
 
-            const Text("Caretaker / Parent Phone Number", style: TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _caretakerPhoneCtrl,
-              keyboardType: TextInputType.phone,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFF0F172A),
-                hintText: "+919876543210",
-                hintStyle: const TextStyle(color: Colors.white30),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            const Text("Blind Person Name", style: TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _userNameCtrl,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFF0F172A),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text("Use Phone Camera", style: TextStyle(color: Colors.white)),
-                Switch(
-                  value: _usePhoneCamera,
-                  activeThumbColor: const Color(0xFF38BDF8),
-                  onChanged: (v) => setState(() => _usePhoneCamera = v),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _useOnDeviceModel
+                      ? AppTheme.emeraldAccent.withValues(alpha: 0.1)
+                      : const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: _useOnDeviceModel
+                        ? AppTheme.emeraldAccent.withValues(alpha: 0.5)
+                        : AppTheme.borderSubtle,
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _useOnDeviceModel ? Icons.memory_rounded : Icons.cloud_outlined,
+                              color: _useOnDeviceModel ? AppTheme.emeraldAccent : AppTheme.cyanAccent,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _useOnDeviceModel ? "Embedded On-Device AI" : "Cloud Moondream AI",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Switch(
+                          value: _useOnDeviceModel,
+                          activeThumbColor: AppTheme.emeraldAccent,
+                          activeTrackColor: AppTheme.emeraldAccent.withValues(alpha: 0.3),
+                          onChanged: (v) => setState(() => _useOnDeviceModel = v),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _useOnDeviceModel
+                          ? "✅ Runs 100% on phone CPU/NPU. Low latency, zero server required."
+                          : "🌐 Uses high-accuracy Moondream VLM server for detailed descriptions.",
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
 
-            Text("Fall Impact Sensitivity: ${_fallThreshold.toStringAsFixed(1)}G",
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            Slider(
-              value: _fallThreshold,
-              min: 1.5,
-              max: 4.5,
-              divisions: 30,
-              label: "${_fallThreshold.toStringAsFixed(1)}G",
-              activeColor: const Color(0xFFF59E0B),
-              onChanged: (v) => setState(() => _fallThreshold = v),
-            ),
-          ],
+              const SizedBox(height: 16),
+
+              // SECTION 2: HARDWARE & NETWORK
+              _buildSectionTitle("CONNECTIVITY & HARDWARE"),
+              const SizedBox(height: 8),
+
+              _buildInputField(
+                label: "Express Backend URL (Caretaker Alerts)",
+                controller: _backendCtrl,
+                hintText: "http://192.168.1.100:5000",
+                icon: Icons.dns_rounded,
+              ),
+
+              const SizedBox(height: 10),
+
+              _buildInputField(
+                label: "ESP32-CAM Goggles Video Stream URL",
+                controller: _esp32Ctrl,
+                hintText: "http://192.168.1.105/capture",
+                icon: Icons.videocam_rounded,
+              ),
+
+              const SizedBox(height: 10),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.camera_alt_outlined, color: Colors.white70, size: 18),
+                        SizedBox(width: 8),
+                        Text(
+                          "Use Phone Camera as Fallback",
+                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                    Switch(
+                      value: _usePhoneCamera,
+                      activeThumbColor: AppTheme.cyanAccent,
+                      activeTrackColor: AppTheme.cyanAccent.withValues(alpha: 0.3),
+                      onChanged: (v) => setState(() => _usePhoneCamera = v),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // SECTION 3: EMERGENCY CONTACTS & USER PROFILE
+              _buildSectionTitle("EMERGENCY PROFILE"),
+              const SizedBox(height: 8),
+
+              _buildInputField(
+                label: "Blind User Name",
+                controller: _userNameCtrl,
+                hintText: "e.g. Alex",
+                icon: Icons.person_outline_rounded,
+              ),
+
+              const SizedBox(height: 10),
+
+              _buildInputField(
+                label: "Caretaker / Guardian Phone",
+                controller: _caretakerPhoneCtrl,
+                hintText: "+1234567890",
+                icon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+              ),
+
+              const SizedBox(height: 10),
+
+              _buildInputField(
+                label: "Blind User Phone (For Caretaker to Call)",
+                controller: _blindPhoneCtrl,
+                hintText: "+1234567890",
+                icon: Icons.contact_phone_outlined,
+                keyboardType: TextInputType.phone,
+              ),
+
+              const SizedBox(height: 16),
+
+              // SECTION 4: FALL SENSITIVITY
+              _buildSectionTitle("FALL SENSOR SENSITIVITY"),
+              const SizedBox(height: 8),
+
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "Impact Trigger Threshold",
+                          style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppTheme.amberAccent.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            "${_fallThreshold.toStringAsFixed(1)} G",
+                            style: const TextStyle(
+                              color: AppTheme.amberAccent,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _getSensitivityLabel(_fallThreshold),
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
+                    ),
+                    Slider(
+                      value: _fallThreshold,
+                      min: 1.5,
+                      max: 4.5,
+                      divisions: 30,
+                      label: "${_fallThreshold.toStringAsFixed(1)}G",
+                      activeColor: AppTheme.amberAccent,
+                      inactiveColor: Colors.white12,
+                      onChanged: (v) => setState(() => _fallThreshold = v),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // Actions
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white70,
+                        side: BorderSide(color: AppTheme.borderSubtle),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("CANCEL", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.cyanAccent,
+                        foregroundColor: const Color(0xFF0A0E17),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        elevation: 3,
+                      ),
+                      onPressed: () async {
+                        widget.settings.backendUrl = _backendCtrl.text.trim();
+                        widget.settings.esp32Url = _esp32Ctrl.text.trim();
+                        widget.settings.caretakerPhone = _caretakerPhoneCtrl.text.trim();
+                        widget.settings.blindPersonPhone = _blindPhoneCtrl.text.trim();
+                        widget.settings.userName = _userNameCtrl.text.trim();
+                        widget.settings.usePhoneCamera = _usePhoneCamera;
+                        widget.settings.useOnDeviceModel = _useOnDeviceModel;
+                        widget.settings.fallImpactThreshold = _fallThreshold;
+                        await widget.settings.save();
+                        widget.onSaved(widget.settings);
+                        if (context.mounted) Navigator.pop(context);
+                      },
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.save_rounded, size: 18),
+                          SizedBox(width: 6),
+                          Text(
+                            "SAVE CONFIG",
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                ],
+              )
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text("CANCEL", style: TextStyle(color: Colors.white60)),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: TextStyle(
+        color: AppTheme.cyanAccent,
+        fontSize: 11,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.0,
+      ),
+    );
+  }
+
+  Widget _buildInputField({
+    required String label,
+    required TextEditingController controller,
+    required String hintText,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.7),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF38BDF8)),
-          onPressed: () async {
-            widget.settings.backendUrl = _backendCtrl.text.trim();
-            widget.settings.esp32Url = _esp32Ctrl.text.trim();
-            widget.settings.caretakerPhone = _caretakerPhoneCtrl.text.trim();
-            widget.settings.blindPersonPhone = _blindPhoneCtrl.text.trim();
-            widget.settings.userName = _userNameCtrl.text.trim();
-            widget.settings.usePhoneCamera = _usePhoneCamera;
-            widget.settings.useOnDeviceModel = _useOnDeviceModel;
-            widget.settings.fallImpactThreshold = _fallThreshold;
-            await widget.settings.save();
-            widget.onSaved(widget.settings);
-            if (context.mounted) Navigator.pop(context);
-          },
-          child: const Text("SAVE SETTINGS", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-        )
+        const SizedBox(height: 4),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          decoration: InputDecoration(
+            hintText: hintText,
+            prefixIcon: Icon(icon, color: Colors.white38, size: 18),
+            fillColor: const Color(0xFF0F172A),
+          ),
+        ),
       ],
     );
   }

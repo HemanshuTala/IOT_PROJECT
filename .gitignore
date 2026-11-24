@@ -26,8 +26,11 @@ ENV/
 .venv/
 
 # Model weights (large files)
+model_weights/
 *.safetensors
 *.bin
+*.rar
+*.zip
 *.pt
 *.onnx
 *.pth
