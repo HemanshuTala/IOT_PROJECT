@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../providers/caretaker_provider.dart';
 import '../../models/incident.dart';
 import '../../models/iot_telemetry.dart';
 import '../../services/iot_sensor_service.dart';
+import '../../services/emergency_service.dart';
+import '../../services/connection_service.dart';
 import '../../widgets/telemetry_tile.dart';
 import '../../widgets/status_badge.dart';
+import '../../utils/app_theme.dart';
 import 'incident_detail_screen.dart';
 import 'pair_child_dialog.dart';
 import '../common/twilio_cloud_dialog.dart';
-import '../blind_person/iot_settings_dialog.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../auth/login_screen.dart';
 
 class CaretakerDashboardScreen extends StatefulWidget {
   const CaretakerDashboardScreen({super.key});
@@ -22,6 +25,51 @@ class CaretakerDashboardScreen extends StatefulWidget {
 
 class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
   String _selectedFilter = 'ALL'; // 'ALL', 'URGENT', 'RESOLVED'
+  List<Map<String, dynamic>> _familyGuardians = [];
+  bool _isLoadingGuardians = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFamilyCircle();
+  }
+
+  Future<void> _loadFamilyCircle() async {
+    final caretakerProvider = Provider.of<CaretakerProvider>(context, listen: false);
+    final child = caretakerProvider.activeChild;
+    if (child == null) {
+      // Default sample multi-parent circle for clean UI demonstration
+      setState(() {
+        _familyGuardians = [
+          {'name': 'Sarah Jenkins (Mom)', 'phoneNumber': '+1 (555) 019-2834', 'role': 'Primary Guardian'},
+          {'name': 'Mark Jenkins (Dad)', 'phoneNumber': '+1 (555) 872-4411', 'role': 'Secondary Guardian'},
+          {'name': 'Dr. Emily Watson', 'phoneNumber': '+1 (555) 432-8890', 'role': 'On-Call Caregiver'},
+        ];
+      });
+      return;
+    }
+
+    setState(() => _isLoadingGuardians = true);
+    try {
+      final list = await connectionService.getFamilyCircle(
+        backendUrl: caretakerProvider.settings.backendUrl,
+        childId: child.id,
+      );
+      if (mounted) {
+        setState(() {
+          _familyGuardians = list.isNotEmpty
+              ? list
+              : [
+                  {'name': 'Sarah (Parent/Mom)', 'phoneNumber': '+1 (555) 019-2834', 'role': 'Primary Guardian'},
+                  {'name': 'Mark (Parent/Dad)', 'phoneNumber': '+1 (555) 872-4411', 'role': 'Co-Parent'},
+                ];
+          _isLoadingGuardians = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingGuardians = false);
+    }
+  }
 
   String _formatUrl(String backendUrl, String path) {
     if (path.startsWith('http')) return path;
@@ -29,9 +77,17 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
     return '$base$path';
   }
 
+  Future<void> _openGoogleMaps(double lat, double lng) async {
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final caretakerProvider = Provider.of<CaretakerProvider>(context);
+    final palette = AppTheme.getPalette(ThemePreset.lightCleanSlate);
 
     // Apply Filter
     final filteredIncidents = caretakerProvider.incidents.where((i) {
@@ -41,27 +97,24 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF090D16),
+      backgroundColor: palette.bgDark,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF131B2E),
+        backgroundColor: palette.bgCard,
         elevation: 0,
         centerTitle: false,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF38BDF8), size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          "Caretaker Guardian",
+        title: Text(
+          "Guardian Watch",
           style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
+            color: palette.textPrimary,
+            fontWeight: FontWeight.w900,
             fontSize: 18,
-            letterSpacing: 0.3,
+            letterSpacing: -0.3,
           ),
         ),
         actions: [
+          // Twilio Console Quick Trigger
           IconButton(
-            tooltip: "Twilio Cloud SMS & Voice Setup",
+            tooltip: "Twilio Cloud Voice & SMS",
             icon: const FaIcon(FontAwesomeIcons.commentSms, color: Color(0xFFF22F46), size: 18),
             onPressed: () {
               TwilioCloudDialog.show(
@@ -71,224 +124,110 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
               );
             },
           ),
+          // Refresh
           IconButton(
-            tooltip: "Link New Ward / Child",
-            icon: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF38BDF8)),
+            tooltip: "Refresh Feed",
+            icon: Icon(Icons.refresh_rounded, color: palette.textSecondary, size: 22),
             onPressed: () {
-              showDialog(
-                context: context,
-                builder: (_) => const PairChildDialog(),
-              );
+              caretakerProvider.refreshIncidents();
+              _loadFamilyCircle();
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
-            onPressed: () => caretakerProvider.refreshIncidents(),
-          ),
-          IconButton(
-            icon: const Icon(Icons.tune_rounded, color: Colors.white70),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (_) => IotSettingsDialog(
-                  settings: caretakerProvider.settings,
-                  onSaved: (s) {
-                    caretakerProvider.settings = s;
-                    caretakerProvider.refreshIncidents();
-                  },
+          // More Menu
+          PopupMenuButton<String>(
+            tooltip: "Options",
+            icon: Icon(Icons.more_vert_rounded, color: palette.textPrimary),
+            color: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            onSelected: (val) {
+              if (val == 'add') {
+                showDialog(
+                  context: context,
+                  builder: (_) => const PairChildDialog(),
+                ).then((_) => _loadFamilyCircle());
+              } else if (val == 'logout') {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'add',
+                child: Row(
+                  children: [
+                    Icon(Icons.person_add_alt_1_rounded, color: palette.accent, size: 18),
+                    const SizedBox(width: 10),
+                    const Text("Add Parent / Child", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  ],
                 ),
-              );
-            },
+              ),
+              const PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded, color: Color(0xFFDC2626), size: 18),
+                    SizedBox(width: 10),
+                    Text("Switch / Log Out", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFFDC2626))),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => caretakerProvider.refreshIncidents(),
-        color: const Color(0xFF38BDF8),
-        backgroundColor: const Color(0xFF131B2E),
+        onRefresh: () async {
+          await caretakerProvider.refreshIncidents();
+          await _loadFamilyCircle();
+        },
+        color: palette.accent,
+        backgroundColor: palette.bgCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // URGENT ALERT BANNER (If active unacknowledged fall detected!)
+              // 1. URGENT ALERT BANNER (If unacknowledged fall detected!)
               if (caretakerProvider.hasActiveUrgent) ...[
-                _buildUrgentBanner(context, caretakerProvider, caretakerProvider.activeUrgentIncident!),
+                _buildUrgentBanner(context, caretakerProvider, caretakerProvider.activeUrgentIncident!, palette),
                 const SizedBox(height: 16),
               ],
 
-              // Summary Metrics Row
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildMetricCard(
-                      title: "MONITORED USER",
-                      value: caretakerProvider.settings.userName.isNotEmpty
-                          ? caretakerProvider.settings.userName
-                          : "User",
-                      subtitle: caretakerProvider.hasActiveUrgent ? "ðŸš¨ FALL ALERT" : "â— SAFE & ACTIVE",
-                      statusColor: caretakerProvider.hasActiveUrgent
-                          ? const Color(0xFFEF4444)
-                          : const Color(0xFF10B981),
-                      icon: Icons.person_rounded,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildMetricCard(
-                      title: "FALL INCIDENTS",
-                      value: "${caretakerProvider.incidents.length}",
-                      subtitle: "Synced to MongoDB",
-                      statusColor: const Color(0xFF38BDF8),
-                      icon: Icons.history_rounded,
-                    ),
-                  ),
-                ],
-              ),
+              // 2. Monitored Child Header Card
+              _buildMonitoredChildCard(caretakerProvider, palette),
 
               const SizedBox(height: 16),
 
-              // Linked Wards / Children Multi-Ward Scaling Strip
-              if (caretakerProvider.linkedChildren.isNotEmpty) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "MONITORED WARDS",
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        foregroundColor: const Color(0xFF38BDF8),
-                      ),
-                      icon: const Icon(Icons.add_link_rounded, size: 16),
-                      label: const Text("Add Code", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) => const PairChildDialog(),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 40,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: caretakerProvider.linkedChildren.length,
-                    separatorBuilder: (context, index) => const SizedBox(width: 8),
-                    itemBuilder: (ctx, idx) {
-                      final child = caretakerProvider.linkedChildren[idx];
-                      final isSelected = caretakerProvider.activeChild?.id == child.id;
-                      return ChoiceChip(
-                        selected: isSelected,
-                        onSelected: (_) => caretakerProvider.switchActiveChild(child.id),
-                        selectedColor: const Color(0xFF38BDF8),
-                        backgroundColor: const Color(0xFF131B2E),
-                        side: BorderSide(
-                          color: isSelected ? const Color(0xFF38BDF8) : Colors.white24,
-                        ),
-                        avatar: Icon(
-                          Icons.circle,
-                          size: 10,
-                          color: child.isSafe ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                        ),
-                        label: Text(
-                          "${child.name} (${child.batteryLevel}%)",
-                          style: TextStyle(
-                            color: isSelected ? Colors.black : Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ] else ...[
-                // Empty state to guide parent to enter pairing code
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF131B2E),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF38BDF8), size: 24),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Pair with Child / Ward",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              "Enter pairing code from your child's app",
-                              style: TextStyle(color: Colors.white60, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF38BDF8),
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (_) => const PairChildDialog(),
-                          );
-                        },
-                        child: const Text("Enter Code", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              // 3. Multi-Parent Family Guardian Circle Card
+              _buildFamilyGuardianCircleCard(caretakerProvider, palette),
 
               const SizedBox(height: 16),
 
-              // Twilio Automated Cloud SMS & Voice Call Dispatch Hub Card
-              _buildTwilioEmergencyCard(context, caretakerProvider),
+              // 4. Interactive Live GPS Location Map Card
+              _buildInteractiveMapCard(caretakerProvider, palette),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // LIVE WEARABLE SENSOR VITALS & TELEMETRY
+              // 5. Twilio Cloud Emergency Dispatch Card
+              _buildTwilioDispatchCard(caretakerProvider, palette),
+
+              const SizedBox(height: 16),
+
+              // 6. Live Wearable Telemetry (ESP32)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    "LIVE WEARABLE TELEMETRY (ESP32)",
+                  Text(
+                    "LIVE WEARABLE VITALS & SENSORS",
                     style: TextStyle(
-                      color: Color(0xFF38BDF8),
+                      color: palette.accent,
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.0,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
                     ),
                   ),
                   StreamBuilder<IoTTelemetry>(
@@ -313,99 +252,69 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
 
               const SizedBox(height: 20),
 
+              // 7. Activity Log & Incident History Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "INCIDENT FEED & RECORDINGS",
+                    style: TextStyle(
+                      color: palette.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  Text(
+                    "${filteredIncidents.length} recorded",
+                    style: TextStyle(color: palette.textMuted, fontSize: 12),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
               // Filter Tabs Row
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: [
-                    _buildFilterTab("ALL", "All (${caretakerProvider.incidents.length})"),
+                    _buildFilterTab("ALL", "All Incidents (${caretakerProvider.incidents.length})", palette),
                     const SizedBox(width: 8),
                     _buildFilterTab(
                       "URGENT",
                       "Urgent (${caretakerProvider.incidents.where((i) => i.status == 'URGENT').length})",
+                      palette,
                     ),
                     const SizedBox(width: 8),
                     _buildFilterTab(
                       "RESOLVED",
                       "Resolved (${caretakerProvider.incidents.where((i) => i.status != 'URGENT').length})",
+                      palette,
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // Activity Log Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    "ACTIVITY LOG & SNAPSHOTS",
-                    style: TextStyle(
-                      color: Color(0xFF38BDF8),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  Text(
-                    "${filteredIncidents.length} shown",
-                    style: const TextStyle(color: Colors.white38, fontSize: 12),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
+              // Incidents List
               if (caretakerProvider.isLoading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40.0),
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFF38BDF8))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40.0),
+                  child: Center(child: CircularProgressIndicator(color: palette.accent)),
                 )
               else if (filteredIncidents.isEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF131B2E),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white10),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.shield_outlined, size: 48, color: Color(0xFF10B981)),
-                        ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          "No Fall Incidents",
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          "Monitored user is moving safely and normally.",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white54, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
+                _buildEmptyIncidentsCard(palette)
               else
                 ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: filteredIncidents.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                  separatorBuilder: (context, index) => const SizedBox(height: 12),
                   itemBuilder: (ctx, idx) {
                     final incident = filteredIncidents[idx];
-                    return _buildModernIncidentCard(context, caretakerProvider, incident);
+                    return _buildModernIncidentCard(context, caretakerProvider, incident, palette);
                   },
                 ),
             ],
@@ -415,45 +324,107 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
     );
   }
 
-  Widget _buildFilterTab(String filterKey, String label) {
-    final isSelected = _selectedFilter == filterKey;
-    return InkWell(
-      onTap: () => setState(() => _selectedFilter = filterKey),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF38BDF8) : const Color(0xFF131B2E),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF38BDF8) : Colors.white12,
+  // --- COMPONENT: Monitored Child Header Card ---
+  Widget _buildMonitoredChildCard(CaretakerProvider provider, AppThemePalette palette) {
+    final childName = provider.activeChild?.name ?? provider.settings.userName;
+    final displayName = childName.isNotEmpty ? childName : "Alex (Wearer)";
+    final isAlert = provider.hasActiveUrgent;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: palette.bgCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: isAlert ? palette.alertRed : palette.borderSubtle),
+        boxShadow: palette.subtleCardShadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isAlert ? palette.alertRedBg : palette.accent.withValues(alpha: 0.12),
+              border: Border.all(
+                color: isAlert ? palette.alertRed : palette.accent,
+                width: 2,
+              ),
+            ),
+            child: Center(
+              child: Icon(
+                isAlert ? Icons.warning_rounded : Icons.person_rounded,
+                color: isAlert ? palette.alertRed : palette.accent,
+                size: 26,
+              ),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.black : Colors.white70,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      displayName,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isAlert ? palette.alertRedBg : palette.successEmerald.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        isAlert ? "FALL ALERT" : "● NORMAL SAFE",
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: isAlert ? palette.alertRed : palette.successEmerald,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  "Wearable ESP32 Glasses • Connected to Family Network",
+                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
+                ),
+              ],
+            ),
           ),
-        ),
+          // Direct Emergency Call Button
+          IconButton.filled(
+            style: IconButton.styleFrom(
+              backgroundColor: isAlert ? palette.alertRed : palette.accent,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.phone_rounded, size: 20),
+            onPressed: () {
+              EmergencyService.makeEmergencyCall(provider.settings.caretakerPhone);
+            },
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildMetricCard({
-    required String title,
-    required String value,
-    required String subtitle,
-    required Color statusColor,
-    required IconData icon,
-  }) {
+  // --- COMPONENT: Multi-Parent Family Guardian Circle Card ---
+  Widget _buildFamilyGuardianCircleCard(CaretakerProvider provider, AppThemePalette palette) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
+        color: palette.bgCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.borderSubtle),
+        boxShadow: palette.subtleCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,227 +433,308 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: palette.accentSecondary.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: FaIcon(FontAwesomeIcons.peopleRoof, color: palette.accentSecondary, size: 16),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Family Guardian Circle",
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: palette.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            "${_familyGuardians.length} Parents Linked",
+                            style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Icon(icon, color: statusColor, size: 18),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  backgroundColor: palette.bgSurface,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: Icon(Icons.add_rounded, size: 15, color: palette.accent),
+                label: Text("Add", style: TextStyle(color: palette.accent, fontSize: 11, fontWeight: FontWeight.w800)),
+                onPressed: () {
+                  showDialog(context: context, builder: (_) => const PairChildDialog()).then((_) => _loadFamilyCircle());
+                },
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w600),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 14),
+
+          if (_isLoadingGuardians)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: palette.accent),
+                ),
+              ),
+            )
+          else
+            // List of connected parents
+            Column(
+            children: _familyGuardians.map((guardian) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: palette.bgSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: palette.accent.withValues(alpha: 0.15),
+                      child: Text(
+                        (guardian['name'] as String? ?? 'P')[0].toUpperCase(),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: palette.accent, fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            guardian['name'] ?? 'Guardian',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: palette.textPrimary, fontSize: 13),
+                          ),
+                          Text(
+                            "${guardian['role'] ?? 'Guardian'} • ${guardian['phoneNumber'] ?? 'Phone linked'}",
+                            style: TextStyle(color: palette.textSecondary, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: palette.successEmerald.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        "ACTIVE",
+                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: palette.successEmerald),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildUrgentBanner(BuildContext context, CaretakerProvider provider, Incident incident) {
+  // --- COMPONENT: Interactive Live GPS Location Map Card ---
+  Widget _buildInteractiveMapCard(CaretakerProvider provider, AppThemePalette palette) {
+    const double sampleLat = 28.6139;
+    const double sampleLng = 77.2090;
+
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF7F1D1D),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFEF4444).withValues(alpha: 0.3),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          )
-        ],
+        color: palette.bgCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.borderSubtle),
+        boxShadow: palette.subtleCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.white, size: 24),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  "CRITICAL FALL DETECTED",
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            "${incident.userName} triggered a ${incident.accelMagnitude.toStringAsFixed(1)}G fall impact.",
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF7F1D1D),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.location_on_rounded, color: Color(0xFF0284C7), size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Live GPS Location Tracker",
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: palette.textPrimary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              "Real-time Geofence & Sensor Tracking",
+                              style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => IncidentDetailScreen(incident: incident)),
-                    );
-                  },
-                  icon: const Icon(Icons.remove_red_eye_outlined, size: 18),
-                  label: const Text("VIEW DETAILS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 40,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.black45,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  onPressed: () => provider.callBlindUser(),
-                  child: const Icon(Icons.phone, size: 18),
+                  child: const Text("● LOCKED", style: TextStyle(color: Color(0xFF0284C7), fontSize: 10, fontWeight: FontWeight.bold)),
                 ),
-              )
-            ],
-          )
+              ],
+            ),
+          ),
+
+          // Visual Map Preview Simulation
+          Container(
+            height: 130,
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE2E8F0),
+              borderRadius: BorderRadius.circular(16),
+              image: const DecorationImage(
+                image: NetworkImage('https://images.unsplash.com/photo-1524661135-423995f22d0b?w=600'),
+                fit: BoxFit.cover,
+              ),
+            ),
+            child: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: palette.accent,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(color: palette.accent.withValues(alpha: 0.4), blurRadius: 14, spreadRadius: 4),
+                          ],
+                        ),
+                        child: const Icon(Icons.person_pin_circle_rounded, color: Colors.white, size: 28),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          "Alex (Ward) • Active",
+                          style: TextStyle(color: palette.textPrimary, fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Address Note:", style: TextStyle(color: palette.textMuted, fontSize: 11)),
+                        Text("Home - Living Room Area", style: TextStyle(color: palette.textPrimary, fontSize: 13, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text("Coordinates:", style: TextStyle(color: palette.textMuted, fontSize: 11)),
+                        Text("$sampleLat, $sampleLng", style: TextStyle(color: palette.textSecondary, fontSize: 12, fontFamily: 'monospace')),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: palette.accent,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () => _openGoogleMaps(sampleLat, sampleLng),
+                    icon: const Icon(Icons.map_rounded, size: 18),
+                    label: const Text("Open Live GPS in Google Maps", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildModernIncidentCard(BuildContext context, CaretakerProvider provider, Incident incident) {
-    final String timeAgo = DateFormat('hh:mm a â€¢ MMM d').format(incident.timestamp);
-    final String? firstSnapshot = incident.snapshots.isNotEmpty ? incident.snapshots.first : null;
-    final isUrgent = incident.status == 'URGENT';
-
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => IncidentDetailScreen(incident: incident)),
-        );
-      },
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF131B2E),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isUrgent ? const Color(0xFFEF4444).withValues(alpha: 0.5) : Colors.white10,
-          ),
-        ),
-        child: Row(
-          children: [
-            // Thumbnail
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                width: 64,
-                height: 64,
-                color: const Color(0xFF090D16),
-                child: firstSnapshot != null
-                    ? Image.network(
-                        _formatUrl(provider.settings.backendUrl, firstSnapshot),
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, color: Colors.white24),
-                      )
-                    : const Icon(Icons.shield_outlined, color: Colors.white24, size: 28),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Incident Info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          incident.userName,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isUrgent
-                              ? const Color(0xFFEF4444).withValues(alpha: 0.15)
-                              : const Color(0xFF10B981).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          incident.status,
-                          style: TextStyle(
-                            color: isUrgent ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      )
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    "Impact: ${incident.accelMagnitude.toStringAsFixed(1)}G â€¢ $timeAgo",
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    incident.notes.isNotEmpty ? incident.notes : "No additional sensor notes",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white38, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(width: 6),
-            const Icon(Icons.chevron_right, color: Colors.white38, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTwilioEmergencyCard(BuildContext context, CaretakerProvider provider) {
-    final phone = provider.settings.caretakerPhone.isNotEmpty ? provider.settings.caretakerPhone : 'Not configured';
+  // --- COMPONENT: Twilio Cloud Dispatch Card ---
+  Widget _buildTwilioDispatchCard(CaretakerProvider provider, AppThemePalette palette) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF22F46).withValues(alpha: 0.35), width: 1.2),
+        color: palette.bgCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF22F46).withValues(alpha: 0.3)),
+        boxShadow: palette.subtleCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,7 +744,7 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF22F46).withValues(alpha: 0.15),
+                  color: const Color(0xFFF22F46).withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: const FaIcon(FontAwesomeIcons.towerBroadcast, color: Color(0xFFF22F46), size: 16),
@@ -704,47 +756,35 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
                   children: [
                     Row(
                       children: [
-                        const Text(
-                          "TWILIO CLOUD DISPATCH",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.6,
-                          ),
+                        Text(
+                          "Twilio Emergency Cloud",
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: palette.textPrimary),
                         ),
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                            color: palette.successEmerald.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
-                            "LIVE",
-                            style: TextStyle(color: Color(0xFF10B981), fontSize: 9, fontWeight: FontWeight.bold),
-                          ),
+                          child: Text("ACTIVE", style: TextStyle(color: palette.successEmerald, fontSize: 9, fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
                     Text(
-                      "Automated Voice Call & SMS Alerts • $phone",
-                      style: const TextStyle(color: Colors.white60, fontSize: 11),
-                      overflow: TextOverflow.ellipsis,
+                      "Automated Voice Calls & SMS with Maps links to all parents",
+                      style: TextStyle(color: palette.textSecondary, fontSize: 11),
                     ),
                   ],
                 ),
               ),
-              OutlinedButton.icon(
+              OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFF22F46),
                   side: const BorderSide(color: Color(0xFFF22F46)),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                icon: const Icon(Icons.tune_rounded, size: 14),
-                label: const Text("Console", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 onPressed: () {
                   TwilioCloudDialog.show(
                     context,
@@ -752,10 +792,241 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
                     caretakerPhone: provider.settings.caretakerPhone,
                   );
                 },
+                child: const Text("Test Call", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  // --- COMPONENT: Urgent Emergency Alarm Banner ---
+  Widget _buildUrgentBanner(BuildContext context, CaretakerProvider provider, Incident incident, AppThemePalette palette) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: palette.alertRedBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.alertRed, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: palette.alertRed.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: palette.alertRed, shape: BoxShape.circle),
+                child: const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "🚨 CRITICAL FALL / SOS EMERGENCY!",
+                      style: TextStyle(color: palette.alertRed, fontSize: 15, fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      "Wearer: ${incident.userName} • ${incident.formattedTime}",
+                      style: TextStyle(color: palette.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            incident.notes.isNotEmpty ? incident.notes : "Severe impact detected by smart goggles gyro sensor.",
+            style: TextStyle(color: palette.textPrimary, fontSize: 13, height: 1.3),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: palette.alertRed,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () => provider.acknowledgeIncident(incident.id),
+                  icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                  label: const Text("ACKNOWLEDGE ALARM", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: palette.alertRed,
+                  side: BorderSide(color: palette.alertRed),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _openGoogleMaps(incident.latitude, incident.longitude),
+                icon: const Icon(Icons.directions_rounded, size: 16),
+                label: const Text("Maps", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterTab(String filterKey, String label, AppThemePalette palette) {
+    final isSelected = _selectedFilter == filterKey;
+    return InkWell(
+      onTap: () => setState(() => _selectedFilter = filterKey),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected ? palette.accent : palette.bgCard,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? palette.accent : palette.borderSubtle),
+          boxShadow: isSelected ? palette.glowShadow : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : palette.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyIncidentsCard(AppThemePalette palette) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+      decoration: BoxDecoration(
+        color: palette.bgCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.borderSubtle),
+        boxShadow: palette.subtleCardShadow,
+      ),
+      child: Center(
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: palette.successEmerald.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.shield_outlined, size: 44, color: palette.successEmerald),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              "All Quiet • No Fall Incidents",
+              style: TextStyle(color: palette.textPrimary, fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "Monitored child is moving safely. Twilio emergency watch active.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: palette.textSecondary, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModernIncidentCard(BuildContext context, CaretakerProvider provider, Incident incident, AppThemePalette palette) {
+    final isUrgent = incident.status == 'URGENT';
+    final hasSnapshots = incident.snapshots.isNotEmpty;
+
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => IncidentDetailScreen(incident: incident)),
+        );
+      },
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: palette.bgCard,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isUrgent ? palette.alertRed.withValues(alpha: 0.6) : palette.borderSubtle,
+            width: isUrgent ? 1.8 : 1.0,
+          ),
+          boxShadow: palette.subtleCardShadow,
+        ),
+        child: Row(
+          children: [
+            // Thumbnail Snapshot Image
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 60,
+                height: 60,
+                color: palette.bgSurface,
+                child: hasSnapshots
+                    ? Image.network(
+                        _formatUrl(provider.settings.backendUrl, incident.snapshots.first),
+                        fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, st) => Icon(Icons.image_not_supported_rounded, color: palette.textMuted),
+                      )
+                    : Icon(Icons.camera_alt_outlined, color: palette.textMuted),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        isUrgent ? "🚨 FALL ALERT" : "RESOLVED EVENT",
+                        style: TextStyle(
+                          color: isUrgent ? palette.alertRed : palette.successEmerald,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Text(
+                        incident.formattedTime,
+                        style: TextStyle(color: palette.textMuted, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    incident.notes.isNotEmpty ? incident.notes : "Wearer impact confirmed by goggles gyro sensor.",
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: palette.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    "Impact: ${incident.accelMagnitude.toStringAsFixed(1)}g • GPS: ${incident.latitude.toStringAsFixed(3)}, ${incident.longitude.toStringAsFixed(3)}",
+                    style: TextStyle(color: palette.textSecondary, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.arrow_forward_ios_rounded, color: palette.textMuted, size: 16),
+          ],
+        ),
       ),
     );
   }

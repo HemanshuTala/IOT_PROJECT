@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema({
+  userId: {
+    type: String,
+    unique: true,
+    sparse: true,
+    default: () => 'user_' + Date.now() + '_' + Math.floor(Math.random() * 10000)
+  },
   name: {
     type: String,
     required: true,

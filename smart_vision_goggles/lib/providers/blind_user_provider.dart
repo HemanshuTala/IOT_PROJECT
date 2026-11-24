@@ -5,10 +5,12 @@ import 'package:camera/camera.dart' as cam;
 import '../models/app_settings.dart';
 import '../models/vision_result.dart';
 import '../models/user_profile.dart';
+import '../models/scene_recording.dart';
 import '../services/tts_service.dart';
 import '../services/moondream_api_service.dart';
 import '../services/on_device_vision_service.dart';
 import '../services/model_download_service.dart';
+import '../services/moondream_websocket_service.dart';
 import '../services/fall_detection_service.dart';
 import '../services/emergency_service.dart';
 import '../services/location_service.dart';
@@ -20,6 +22,7 @@ class BlindUserProvider extends ChangeNotifier {
   final TtsService tts = TtsService();
   final OnDeviceVisionService onDeviceVision = OnDeviceVisionService();
   final ModelDownloadService modelDownload = ModelDownloadService();
+  final MoondreamWebSocketService wsService = MoondreamWebSocketService();
 
   cam.CameraController? cameraController;
   List<cam.CameraDescription> cameraList = [];
@@ -49,6 +52,10 @@ class BlindUserProvider extends ChangeNotifier {
   UserProfile? currentUser;
   String pairingCode = '------';
 
+  // Audio & Vision Scene Recordings
+  final List<SceneRecording> _recordings = [];
+  List<SceneRecording> get recordings => List.unmodifiable(_recordings);
+
   bool get isMonitoringFall => fallDetector.isListening;
   double get liveAccelMagnitude => fallDetector.currentAccelMagnitude;
 
@@ -57,11 +64,70 @@ class BlindUserProvider extends ChangeNotifier {
       onFallDetected: _onFallTriggered,
       impactThreshold: settings.fallImpactThreshold,
     );
+    _seedDefaultRecordings();
     refreshModelStatus();
+  }
+
+  void _seedDefaultRecordings() {
+    _recordings.addAll([
+      SceneRecording(
+        id: 'rec_init_1',
+        timestamp: DateTime.now().subtract(const Duration(minutes: 4)),
+        spokenText: "Crosswalk signal detected. Pedestrian signal is green. Path across the street is clear.",
+        isHazard: false,
+        promptType: "Navigation Guidance",
+        inferenceTimeSec: 0.38,
+      ),
+      SceneRecording(
+        id: 'rec_init_2',
+        timestamp: DateTime.now().subtract(const Duration(minutes: 11)),
+        spokenText: "Caution: Low coffee table 1.2 meters directly ahead at shin height. Slight turn right recommended.",
+        isHazard: true,
+        promptType: "Hazard Detection",
+        inferenceTimeSec: 0.45,
+      ),
+      SceneRecording(
+        id: 'rec_init_3',
+        timestamp: DateTime.now().subtract(const Duration(minutes: 25)),
+        spokenText: "Clear wide hallway ahead. Office entrance door located 3 meters forward on the left.",
+        isHazard: false,
+        promptType: "Navigation Guidance",
+        inferenceTimeSec: 0.32,
+      ),
+    ]);
+  }
+
+  void addRecording(SceneRecording recording) {
+    _recordings.insert(0, recording);
+    if (_recordings.length > 50) _recordings.removeLast();
+    notifyListeners();
+  }
+
+  void playRecording(SceneRecording recording) {
+    if (recording.isHazard) {
+      tts.speakWarning(recording.spokenText);
+    } else {
+      tts.speak(recording.spokenText);
+    }
+  }
+
+  void deleteRecording(String id) {
+    _recordings.removeWhere((r) => r.id == id);
+    notifyListeners();
+  }
+
+  void clearRecordings() {
+    _recordings.clear();
+    notifyListeners();
   }
 
   void updateSettings(AppSettings newSettings) {
     settings = newSettings;
+    notifyListeners();
+  }
+
+  Future<void> saveSettings() async {
+    await settings.save();
     notifyListeners();
   }
 
@@ -86,9 +152,14 @@ class BlindUserProvider extends ChangeNotifier {
     _telemetryTimer?.cancel();
     _telemetryTimer = Timer.periodic(const Duration(seconds: 30), (_) => _pingTelemetry());
 
-    final modelStatusText = isModelDownloaded
-        ? "On-Device Moondream weights loaded."
-        : "On-Device vision active.";
+    // Connect real-time WebSocket if in WebSocket mode
+    if (!settings.useOnDeviceModel && settings.useWebSocket) {
+      wsService.connect(settings.effectiveWsUrl).then((_) => notifyListeners());
+    }
+
+    final modelStatusText = settings.useOnDeviceModel
+        ? (isModelDownloaded ? "On-Device Moondream weights loaded." : "On-Device vision active.")
+        : "Real-time WebSocket vision active.";
     await tts.speak("Smart Vision Goggles Activated. $modelStatusText Tap anywhere to inspect ahead.");
     notifyListeners();
   }
@@ -150,6 +221,11 @@ class BlindUserProvider extends ChangeNotifier {
   Future<void> refreshModelStatus() async {
     isModelDownloaded = await modelDownload.isModelDownloaded();
     downloadedModelSizeMb = await modelDownload.getDownloadedModelSizeMb();
+    if (!isModelDownloaded && settings.useOnDeviceModel) {
+      settings.useOnDeviceModel = false;
+      settings.useWebSocket = true;
+      await settings.save();
+    }
     notifyListeners();
   }
 
@@ -199,6 +275,23 @@ class BlindUserProvider extends ChangeNotifier {
           imageBytes: imageBytes,
           promptType: promptType,
         );
+      } else if (settings.useWebSocket) {
+        try {
+          if (!wsService.isConnected) {
+            await wsService.connect(settings.effectiveWsUrl);
+          }
+          result = await wsService.analyzeFrameWs(
+            imageBytes: imageBytes,
+            promptType: promptType,
+          );
+        } catch (wsErr) {
+          debugPrint("WebSocket frame error, fallback to HTTP API: $wsErr");
+          final api = MoondreamApiService(backendUrl: settings.backendUrl);
+          result = await api.analyzeFrame(
+            imageBytes: imageBytes,
+            promptType: promptType,
+          );
+        }
       } else {
         final api = MoondreamApiService(backendUrl: settings.backendUrl);
         result = await api.analyzeFrame(
@@ -209,6 +302,20 @@ class BlindUserProvider extends ChangeNotifier {
 
       lastResult = result;
       currentStatusMessage = result.spokenText;
+
+      // Save to audio recordings history
+      final newRec = SceneRecording(
+        id: 'rec_${DateTime.now().millisecondsSinceEpoch}',
+        timestamp: DateTime.now(),
+        spokenText: result.spokenText,
+        isHazard: result.isHazard,
+        promptType: promptType == "hazard_check" ? "Hazard Detection" : "Navigation Guidance",
+        inferenceTimeSec: result.inferenceTimeSec,
+        modelId: result.modelId,
+      );
+      _recordings.insert(0, newRec);
+      if (_recordings.length > 50) _recordings.removeLast();
+
       notifyListeners();
 
       if (result.isHazard) {

@@ -30,31 +30,24 @@ class RoleSelectionScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF131B2E),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: Colors.white12),
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFF10B981),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Text(
-                          "SYSTEM READY",
+                        Icon(Icons.circle, color: Color(0xFF10B981), size: 8),
+                        SizedBox(width: 5),
+                        Text(
+                          "READY",
                           style: TextStyle(
                             color: Color(0xFF10B981),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
                           ),
                         ),
                       ],
@@ -68,28 +61,30 @@ class RoleSelectionScreen extends StatelessWidget {
                         tooltip: "Switch Theme Preset",
                         style: IconButton.styleFrom(
                           backgroundColor: const Color(0xFF131B2E),
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(6),
+                          minimumSize: const Size(34, 34),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                             side: const BorderSide(color: Colors.white12),
                           ),
                         ),
-                        icon: const Icon(Icons.palette_outlined, color: Color(0xFFF59E0B), size: 20),
+                        icon: const Icon(Icons.palette_outlined, color: Color(0xFFF59E0B), size: 17),
                         onPressed: () => ThemeSelectorSheet.show(context),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       // Account / Auth Button
                       IconButton(
                         tooltip: "Account & Pairing",
                         style: IconButton.styleFrom(
                           backgroundColor: const Color(0xFF131B2E),
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(6),
+                          minimumSize: const Size(34, 34),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                             side: const BorderSide(color: Colors.white12),
                           ),
                         ),
-                        icon: const Icon(Icons.person_outline_rounded, color: Color(0xFF38BDF8), size: 20),
+                        icon: const Icon(Icons.person_outline_rounded, color: Color(0xFF38BDF8), size: 17),
                         onPressed: () {
                           Navigator.push(
                             context,
@@ -104,19 +99,20 @@ class RoleSelectionScreen extends StatelessWidget {
                           );
                         },
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       // IoT Settings Button
                       IconButton(
                         tooltip: "IoT & Server Settings",
                         style: IconButton.styleFrom(
                           backgroundColor: const Color(0xFF131B2E),
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(6),
+                          minimumSize: const Size(34, 34),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                             side: const BorderSide(color: Colors.white12),
                           ),
                         ),
-                        icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 20),
+                        icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 17),
                         onPressed: () {
                           showDialog(
                             context: context,
@@ -129,27 +125,26 @@ class RoleSelectionScreen extends StatelessWidget {
                           );
                         },
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       // Model Offline Manager Button
                       IconButton(
-                        tooltip: "Download Moondream AI Model",
+                        tooltip: "Vision AI Mode",
                         style: IconButton.styleFrom(
-                          backgroundColor: blindProvider.isModelDownloaded
-                              ? const Color(0xFF065F46).withValues(alpha: 0.3)
-                              : const Color(0xFF7C2D12).withValues(alpha: 0.3),
-                          padding: const EdgeInsets.all(8),
+                          backgroundColor: const Color(0xFF0369A1).withValues(alpha: 0.3),
+                          padding: const EdgeInsets.all(6),
+                          minimumSize: const Size(34, 34),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(
-                              color: blindProvider.isModelDownloaded ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                            borderRadius: BorderRadius.circular(10),
+                            side: const BorderSide(
+                              color: Color(0xFF38BDF8),
                               width: 1.2,
                             ),
                           ),
                         ),
-                        icon: Icon(
-                          blindProvider.isModelDownloaded ? Icons.check_circle_rounded : Icons.cloud_download_rounded,
-                          color: blindProvider.isModelDownloaded ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
-                          size: 20,
+                        icon: const Icon(
+                          Icons.bolt_rounded,
+                          color: Color(0xFF38BDF8),
+                          size: 18,
                         ),
                         onPressed: () {
                           showDialog(
@@ -220,7 +215,7 @@ class RoleSelectionScreen extends StatelessWidget {
 
               const SizedBox(height: 14),
 
-              // Moondream AI Model Download Banner
+              // Vision AI Mode Banner
               Material(
                 color: Colors.transparent,
                 child: InkWell(
@@ -234,70 +229,92 @@ class RoleSelectionScreen extends StatelessWidget {
                       ),
                     );
                   },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: blindProvider.isModelDownloaded
-                            ? [const Color(0xFF065F46), const Color(0xFF047857)]
-                            : [const Color(0xFF9A3412), const Color(0xFFD97706)],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: blindProvider.isModelDownloaded ? const Color(0xFF34D399) : const Color(0xFFFDE68A),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (blindProvider.isModelDownloaded ? Colors.green : Colors.amber).withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.black.withValues(alpha: 0.25),
+                  child: Builder(
+                    builder: (context) {
+                      final isWsActive = !blindProvider.isModelDownloaded ||
+                          (!blindProvider.settings.useOnDeviceModel && blindProvider.settings.useWebSocket);
+
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: isWsActive
+                                ? [const Color(0xFF0369A1), const Color(0xFF0284C7)]
+                                : (blindProvider.isModelDownloaded
+                                    ? [const Color(0xFF065F46), const Color(0xFF047857)]
+                                    : [const Color(0xFF9A3412), const Color(0xFFD97706)]),
                           ),
-                          child: Icon(
-                            blindProvider.isModelDownloaded ? Icons.check_circle_rounded : Icons.cloud_download_rounded,
-                            color: Colors.white,
-                            size: 20,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isWsActive
+                                ? const Color(0xFF38BDF8)
+                                : (blindProvider.isModelDownloaded ? const Color(0xFF34D399) : const Color(0xFFFDE68A)),
+                            width: 1.5,
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (isWsActive
+                                      ? Colors.lightBlue
+                                      : (blindProvider.isModelDownloaded ? Colors.green : Colors.amber))
+                                  .withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                blindProvider.isModelDownloaded
-                                    ? "MOONDREAM AI: READY (${blindProvider.downloadedModelSizeMb.toStringAsFixed(1)} MB)"
-                                    : "DOWNLOAD MOONDREAM AI (OFFLINE)",
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.black.withValues(alpha: 0.25),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                blindProvider.isModelDownloaded
-                                    ? "On-device weights loaded. Tap to manage."
-                                    : "Tap here to download Hugging Face model weights.",
-                                style: const TextStyle(color: Colors.white, fontSize: 11),
+                              child: Icon(
+                                isWsActive
+                                    ? Icons.bolt_rounded
+                                    : (blindProvider.isModelDownloaded
+                                        ? Icons.check_circle_rounded
+                                        : Icons.cloud_download_rounded),
+                                color: Colors.white,
+                                size: 20,
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isWsActive
+                                        ? "⚡ REAL-TIME WEBSOCKET AI (0 MB)"
+                                        : (blindProvider.isModelDownloaded
+                                            ? "MOONDREAM AI: READY (${blindProvider.downloadedModelSizeMb.toStringAsFixed(1)} MB)"
+                                            : "DOWNLOAD MOONDREAM AI (OFFLINE)"),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isWsActive
+                                        ? "Instant guidance via WebSocket • 0 MB download on phone"
+                                        : (blindProvider.isModelDownloaded
+                                            ? "On-device weights loaded. Tap to manage."
+                                            : "Tap here to download Hugging Face model weights."),
+                                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 14),
+                          ],
                         ),
-                        const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 14),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),

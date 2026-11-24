@@ -3,74 +3,81 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum ThemePreset {
-  tacticalAmber,
-  neonCyan,
-  emeraldShield,
-  amethystViolet,
+  lightCleanSlate,   // Modern Professional Slate & Indigo (Default Light)
+  lightHealthTeal,   // Medical Health Teal & Emerald Light
+  lightWarmAmber,    // Warm Amber & Gold Light
+  tacticalDark,      // OLED High-Contrast Dark
 }
 
 extension ThemePresetExtension on ThemePreset {
   String get id {
     switch (this) {
-      case ThemePreset.tacticalAmber:
-        return 'tactical_amber';
-      case ThemePreset.neonCyan:
-        return 'neon_cyan';
-      case ThemePreset.emeraldShield:
-        return 'emerald_shield';
-      case ThemePreset.amethystViolet:
-        return 'amethyst_violet';
+      case ThemePreset.lightCleanSlate:
+        return 'light_clean_slate';
+      case ThemePreset.lightHealthTeal:
+        return 'light_health_teal';
+      case ThemePreset.lightWarmAmber:
+        return 'light_warm_amber';
+      case ThemePreset.tacticalDark:
+        return 'tactical_dark';
     }
   }
 
   String get displayName {
     switch (this) {
-      case ThemePreset.tacticalAmber:
-        return 'Tactical Amber';
-      case ThemePreset.neonCyan:
-        return 'Neon Cyber Cyan';
-      case ThemePreset.emeraldShield:
-        return 'Bio-Guardian Emerald';
-      case ThemePreset.amethystViolet:
-        return 'Quantum Amethyst';
+      case ThemePreset.lightCleanSlate:
+        return 'Professional Slate Light';
+      case ThemePreset.lightHealthTeal:
+        return 'Bio-Guardian Teal Light';
+      case ThemePreset.lightWarmAmber:
+        return 'Warm Daylight Amber';
+      case ThemePreset.tacticalDark:
+        return 'OLED High Contrast Dark';
     }
   }
 
   String get description {
     switch (this) {
-      case ThemePreset.tacticalAmber:
-        return 'High contrast OLED amber gold for low-vision clarity';
-      case ThemePreset.neonCyan:
-        return 'Futuristic cyber HUD with electric cyan & deep space navy';
-      case ThemePreset.emeraldShield:
-        return 'Clinical bio-guardian styling with soothing jade green';
-      case ThemePreset.amethystViolet:
-        return 'Next-gen Moondream neural AI with radiant ultraviolet';
+      case ThemePreset.lightCleanSlate:
+        return 'Clean white cards, soft slate shadows, and crisp sapphire accents';
+      case ThemePreset.lightHealthTeal:
+        return 'Airy clinical health styling with soothing mint and teal';
+      case ThemePreset.lightWarmAmber:
+        return 'Soft cream backdrop with warm high-contrast gold accents';
+      case ThemePreset.tacticalDark:
+        return 'Deep OLED dark mode with tactical gold for maximum battery efficiency';
     }
   }
 
   static ThemePreset fromId(String? id) {
     switch (id) {
-      case 'neon_cyan':
-        return ThemePreset.neonCyan;
-      case 'emerald_shield':
-        return ThemePreset.emeraldShield;
-      case 'amethyst_violet':
-        return ThemePreset.amethystViolet;
+      case 'light_health_teal':
+        return ThemePreset.lightHealthTeal;
+      case 'light_warm_amber':
+        return ThemePreset.lightWarmAmber;
+      case 'tactical_dark':
       case 'tactical_amber':
+        return ThemePreset.tacticalDark;
+      case 'light_clean_slate':
       default:
-        return ThemePreset.tacticalAmber;
+        return ThemePreset.lightCleanSlate;
     }
   }
 }
 
 class AppThemePalette {
   final ThemePreset preset;
-  final Color bgDark;
-  final Color bgCard;
+  final bool isLight;
+
+  final Color bgDark; // Main scaffold background
+  final Color bgCard; // Card surface
   final Color bgCardElevated;
   final Color bgSurface;
   final Color bgGlass;
+
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
 
   final Color accent;
   final Color accentGlow;
@@ -88,11 +95,15 @@ class AppThemePalette {
 
   const AppThemePalette({
     required this.preset,
+    required this.isLight,
     required this.bgDark,
     required this.bgCard,
     required this.bgCardElevated,
     required this.bgSurface,
     required this.bgGlass,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
     required this.accent,
     required this.accentGlow,
     required this.accentSecondary,
@@ -106,57 +117,207 @@ class AppThemePalette {
     required this.alertGradient,
   });
 
-  Color get borderSubtle => Colors.white.withValues(alpha: 0.09);
-  Color get borderMedium => Colors.white.withValues(alpha: 0.18);
-  Color get borderGlow => accent.withValues(alpha: 0.40);
-  Color get borderGlowSecondary => accentSecondary.withValues(alpha: 0.35);
+  Color get borderSubtle => isLight
+      ? const Color(0xFFE2E8F0) // Slate 200
+      : Colors.white.withValues(alpha: 0.09);
+
+  Color get border => borderSubtle;
+
+  Color get borderMedium => isLight
+      ? const Color(0xFFCBD5E1) // Slate 300
+      : Colors.white.withValues(alpha: 0.18);
+
+  Color get borderGlow => accent.withValues(alpha: isLight ? 0.35 : 0.40);
+  Color get borderGlowSecondary => accentSecondary.withValues(alpha: isLight ? 0.30 : 0.35);
 
   List<BoxShadow> get glowShadow => [
         BoxShadow(
-          color: accent.withValues(alpha: 0.32),
-          blurRadius: 18,
+          color: accent.withValues(alpha: isLight ? 0.16 : 0.32),
+          blurRadius: 16,
           spreadRadius: 1,
           offset: const Offset(0, 4),
         ),
       ];
 
-  List<BoxShadow> get subtleCardShadow => [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.45),
-          blurRadius: 14,
-          offset: const Offset(0, 6),
-        ),
-      ];
+  List<BoxShadow> get subtleCardShadow => isLight
+      ? [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 16,
+            spreadRadius: 0,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.02),
+            blurRadius: 4,
+            spreadRadius: 0,
+            offset: const Offset(0, 1),
+          ),
+        ]
+      : [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ];
 }
 
 class AppTheme {
-  // --- PALETTES ---
-  static const AppThemePalette tacticalAmberPalette = AppThemePalette(
-    preset: ThemePreset.tacticalAmber,
-    bgDark: Color(0xFF070A10),
-    bgCard: Color(0xFF111726),
-    bgCardElevated: Color(0xFF1A2338),
-    bgSurface: Color(0xFF0C121E),
-    bgGlass: Color(0x99111726),
-    accent: Color(0xFFF59E0B),
-    accentGlow: Color(0xFFFBBF24),
-    accentSecondary: Color(0xFF0284C7),
+  // 1. PROFESSIONAL SLATE LIGHT (Default & Recommended)
+  static const AppThemePalette lightCleanSlatePalette = AppThemePalette(
+    preset: ThemePreset.lightCleanSlate,
+    isLight: true,
+    bgDark: Color(0xFFF8FAFC),         // Slate 50 (Soft, ultra clean)
+    bgCard: Color(0xFFFFFFFF),         // Pure White Cards
+    bgCardElevated: Color(0xFFFFFFFF),
+    bgSurface: Color(0xFFF1F5F9),      // Slate 100 Input/Surface
+    bgGlass: Color(0xF2FFFFFF),
+    textPrimary: Color(0xFF0F172A),    // Slate 900
+    textSecondary: Color(0xFF475569),  // Slate 600
+    textMuted: Color(0xFF94A3B8),      // Slate 400
+    accent: Color(0xFF4F46E5),         // Electric Indigo / Sapphire
+    accentGlow: Color(0xFF6366F1),
+    accentSecondary: Color(0xFF0284C7),// Ocean Sky Blue
     accentSecondaryGlow: Color(0xFF38BDF8),
+    successEmerald: Color(0xFF059669), // Vibrant Emerald
+    alertRed: Color(0xFFDC2626),       // Crimson Alert
+    alertRedBg: Color(0xFFFEF2F2),     // Soft Rose Pastel
+    primaryGradient: LinearGradient(
+      colors: [Color(0xFF4F46E5), Color(0xFF3730A3)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    accentGradient: LinearGradient(
+      colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    cardGradient: LinearGradient(
+      colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    alertGradient: LinearGradient(
+      colors: [Color(0xFFDC2626), Color(0xFFB91C1C)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+  );
+
+  // 2. BIO-GUARDIAN TEAL LIGHT
+  static const AppThemePalette lightHealthTealPalette = AppThemePalette(
+    preset: ThemePreset.lightHealthTeal,
+    isLight: true,
+    bgDark: Color(0xFFF0FDF4),         // Mint 50
+    bgCard: Color(0xFFFFFFFF),
+    bgCardElevated: Color(0xFFFFFFFF),
+    bgSurface: Color(0xFFDCFCE7),      // Mint 100
+    bgGlass: Color(0xF2FFFFFF),
+    textPrimary: Color(0xFF064E3B),    // Deep Forest Slate
+    textSecondary: Color(0xFF166534),  // Green 800
+    textMuted: Color(0xFF65A30D),
+    accent: Color(0xFF0D9488),         // Clinical Teal
+    accentGlow: Color(0xFF14B8A6),
+    accentSecondary: Color(0xFF059669),// Emerald
+    accentSecondaryGlow: Color(0xFF10B981),
+    successEmerald: Color(0xFF059669),
+    alertRed: Color(0xFFE11D48),
+    alertRedBg: Color(0xFFFFF1F2),
+    primaryGradient: LinearGradient(
+      colors: [Color(0xFF0D9488), Color(0xFF0F766E)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    accentGradient: LinearGradient(
+      colors: [Color(0xFF059669), Color(0xFF047857)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    cardGradient: LinearGradient(
+      colors: [Color(0xFFFFFFFF), Color(0xFFF0FDF4)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    alertGradient: LinearGradient(
+      colors: [Color(0xFFE11D48), Color(0xFFBE123C)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+  );
+
+  // 3. WARM DAYLIGHT AMBER LIGHT
+  static const AppThemePalette lightWarmAmberPalette = AppThemePalette(
+    preset: ThemePreset.lightWarmAmber,
+    isLight: true,
+    bgDark: Color(0xFFFFFBEB),         // Amber 50
+    bgCard: Color(0xFFFFFFFF),
+    bgCardElevated: Color(0xFFFFFFFF),
+    bgSurface: Color(0xFFFEF3C7),      // Amber 100
+    bgGlass: Color(0xF2FFFFFF),
+    textPrimary: Color(0xFF451A03),    // Amber 950
+    textSecondary: Color(0xFF78350F),  // Amber 800
+    textMuted: Color(0xFFB45309),
+    accent: Color(0xFFD97706),         // Honey Amber
+    accentGlow: Color(0xFFF59E0B),
+    accentSecondary: Color(0xFFEA580C),// Orange
+    accentSecondaryGlow: Color(0xFFF97316),
+    successEmerald: Color(0xFF059669),
+    alertRed: Color(0xFFDC2626),
+    alertRedBg: Color(0xFFFEF2F2),
+    primaryGradient: LinearGradient(
+      colors: [Color(0xFFD97706), Color(0xFFB45309)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    accentGradient: LinearGradient(
+      colors: [Color(0xFFEA580C), Color(0xFFC2410C)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    cardGradient: LinearGradient(
+      colors: [Color(0xFFFFFFFF), Color(0xFFFFFBEB)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    alertGradient: LinearGradient(
+      colors: [Color(0xFFDC2626), Color(0xFFB91C1C)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+  );
+
+  // 4. OLED HIGH CONTRAST DARK (Optional Accessibility Mode)
+  static const AppThemePalette tacticalDarkPalette = AppThemePalette(
+    preset: ThemePreset.tacticalDark,
+    isLight: false,
+    bgDark: Color(0xFF090D16),
+    bgCard: Color(0xFF131B2E),
+    bgCardElevated: Color(0xFF1E293B),
+    bgSurface: Color(0xFF0F172A),
+    bgGlass: Color(0x99131B2E),
+    textPrimary: Colors.white,
+    textSecondary: Color(0xFF94A3B8),
+    textMuted: Color(0xFF64748B),
+    accent: Color(0xFF38BDF8),
+    accentGlow: Color(0xFF0284C7),
+    accentSecondary: Color(0xFFF59E0B),
+    accentSecondaryGlow: Color(0xFFFBBF24),
     successEmerald: Color(0xFF10B981),
     alertRed: Color(0xFFEF4444),
     alertRedBg: Color(0xFF5B1111),
     primaryGradient: LinearGradient(
+      colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ),
+    accentGradient: LinearGradient(
       colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     ),
-    accentGradient: LinearGradient(
-      colors: [Color(0xFFFBBF24), Color(0xFFF59E0B)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
     cardGradient: LinearGradient(
-      colors: [Color(0xFF151D30), Color(0xFF0E1422)],
+      colors: [Color(0xFF131B2E), Color(0xFF0D1424)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     ),
@@ -166,225 +327,108 @@ class AppTheme {
       end: Alignment.bottomRight,
     ),
   );
-
-  static const AppThemePalette neonCyanPalette = AppThemePalette(
-    preset: ThemePreset.neonCyan,
-    bgDark: Color(0xFF050B14),
-    bgCard: Color(0xFF0C192E),
-    bgCardElevated: Color(0xFF132746),
-    bgSurface: Color(0xFF081220),
-    bgGlass: Color(0x990C192E),
-    accent: Color(0xFF00F0FF),
-    accentGlow: Color(0xFF38BDF8),
-    accentSecondary: Color(0xFF6366F1),
-    accentSecondaryGlow: Color(0xFF818CF8),
-    successEmerald: Color(0xFF10B981),
-    alertRed: Color(0xFFF43F5E),
-    alertRedBg: Color(0xFF4C0519),
-    primaryGradient: LinearGradient(
-      colors: [Color(0xFF00F0FF), Color(0xFF0284C7)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    accentGradient: LinearGradient(
-      colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    cardGradient: LinearGradient(
-      colors: [Color(0xFF10213D), Color(0xFF091426)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    alertGradient: LinearGradient(
-      colors: [Color(0xFFE11D48), Color(0xFF881337)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-  );
-
-  static const AppThemePalette emeraldShieldPalette = AppThemePalette(
-    preset: ThemePreset.emeraldShield,
-    bgDark: Color(0xFF040E0B),
-    bgCard: Color(0xFF0A1F19),
-    bgCardElevated: Color(0xFF102E25),
-    bgSurface: Color(0xFF061511),
-    bgGlass: Color(0x990A1F19),
-    accent: Color(0xFF10B981),
-    accentGlow: Color(0xFF34D399),
-    accentSecondary: Color(0xFF06B6D4),
-    accentSecondaryGlow: Color(0xFF22D3EE),
-    successEmerald: Color(0xFF10B981),
-    alertRed: Color(0xFFEF4444),
-    alertRedBg: Color(0xFF5B1111),
-    primaryGradient: LinearGradient(
-      colors: [Color(0xFF10B981), Color(0xFF059669)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    accentGradient: LinearGradient(
-      colors: [Color(0xFF34D399), Color(0xFF10B981)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    cardGradient: LinearGradient(
-      colors: [Color(0xFF0D2820), Color(0xFF071813)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    alertGradient: LinearGradient(
-      colors: [Color(0xFFDC2626), Color(0xFF991B1B)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-  );
-
-  static const AppThemePalette amethystVioletPalette = AppThemePalette(
-    preset: ThemePreset.amethystViolet,
-    bgDark: Color(0xFF090614),
-    bgCard: Color(0xFF150F2C),
-    bgCardElevated: Color(0xFF201642),
-    bgSurface: Color(0xFF0E0A1E),
-    bgGlass: Color(0x99150F2C),
-    accent: Color(0xFFA855F7),
-    accentGlow: Color(0xFFC084FC),
-    accentSecondary: Color(0xFFEC4899),
-    accentSecondaryGlow: Color(0xFFF472B6),
-    successEmerald: Color(0xFF10B981),
-    alertRed: Color(0xFFF43F5E),
-    alertRedBg: Color(0xFF4C0519),
-    primaryGradient: LinearGradient(
-      colors: [Color(0xFFA855F7), Color(0xFF7C3AED)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    accentGradient: LinearGradient(
-      colors: [Color(0xFFC084FC), Color(0xFFA855F7)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    cardGradient: LinearGradient(
-      colors: [Color(0xFF1C133A), Color(0xFF110B24)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    alertGradient: LinearGradient(
-      colors: [Color(0xFFE11D48), Color(0xFF881337)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-  );
-
-  // Backward compatibility static aliases (points to tactical amber by default)
-  static Color get bgDark => tacticalAmberPalette.bgDark;
-  static Color get bgCard => tacticalAmberPalette.bgCard;
-  static Color get bgCardElevated => tacticalAmberPalette.bgCardElevated;
-  static Color get bgSurface => tacticalAmberPalette.bgSurface;
-  static const Color amberAccent = Color(0xFFF59E0B);
-  static const Color amberGlow = Color(0xFFFBBF24);
-  static const Color cyanAccent = Color(0xFF38BDF8);
-  static const Color cyanGlow = Color(0xFF0284C7);
-  static const Color emeraldAccent = Color(0xFF10B981);
-  static const Color roseAlert = Color(0xFFEF4444);
-  static const Color roseAlertBg = Color(0xFF5B1111);
-  static Color get borderSubtle => tacticalAmberPalette.borderSubtle;
-  static Color get borderMedium => tacticalAmberPalette.borderMedium;
-  static Color get borderGlowAmber => tacticalAmberPalette.borderGlow;
-  static Color get borderGlowCyan => tacticalAmberPalette.borderGlowSecondary;
-  static LinearGradient get amberGradient => tacticalAmberPalette.primaryGradient;
-  static LinearGradient get cyanGradient => tacticalAmberPalette.accentGradient;
-  static LinearGradient get darkCardGradient => tacticalAmberPalette.cardGradient;
-  static LinearGradient get alertGradient => tacticalAmberPalette.alertGradient;
 
   static AppThemePalette getPalette(ThemePreset preset) {
     switch (preset) {
-      case ThemePreset.neonCyan:
-        return neonCyanPalette;
-      case ThemePreset.emeraldShield:
-        return emeraldShieldPalette;
-      case ThemePreset.amethystViolet:
-        return amethystVioletPalette;
-      case ThemePreset.tacticalAmber:
-        return tacticalAmberPalette;
+      case ThemePreset.lightHealthTeal:
+        return lightHealthTealPalette;
+      case ThemePreset.lightWarmAmber:
+        return lightWarmAmberPalette;
+      case ThemePreset.tacticalDark:
+        return tacticalDarkPalette;
+      case ThemePreset.lightCleanSlate:
+        return lightCleanSlatePalette;
     }
   }
 
-  // --- THEMEDATA GENERATOR WITH GOOGLE FONTS ---
+  // --- THEMEDATA GENERATOR ---
   static ThemeData createThemeData(ThemePreset preset) {
     final p = getPalette(preset);
+    final isL = p.isLight;
 
-    final textTheme = GoogleFonts.plusJakartaSansTextTheme(
-      ThemeData(brightness: Brightness.dark).textTheme,
-    ).copyWith(
-      displayLarge: GoogleFonts.outfit(
-        color: Colors.white,
+    final baseTextTheme = isL
+        ? ThemeData.light().textTheme
+        : ThemeData.dark().textTheme;
+
+    final textTheme = GoogleFonts.plusJakartaSansTextTheme(baseTextTheme).copyWith(
+      displayLarge: GoogleFonts.plusJakartaSans(
+        color: p.textPrimary,
         fontSize: 32,
         fontWeight: FontWeight.w900,
         letterSpacing: -0.5,
       ),
-      displayMedium: GoogleFonts.outfit(
-        color: Colors.white,
+      displayMedium: GoogleFonts.plusJakartaSans(
+        color: p.textPrimary,
         fontSize: 26,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.3,
       ),
-      headlineMedium: GoogleFonts.outfit(
-        color: Colors.white,
+      headlineMedium: GoogleFonts.plusJakartaSans(
+        color: p.textPrimary,
         fontSize: 20,
         fontWeight: FontWeight.w700,
-        letterSpacing: 0.2,
+        letterSpacing: 0.1,
       ),
-      titleLarge: GoogleFonts.outfit(
-        color: Colors.white,
+      titleLarge: GoogleFonts.plusJakartaSans(
+        color: p.textPrimary,
         fontSize: 18,
         fontWeight: FontWeight.w700,
       ),
       titleMedium: GoogleFonts.plusJakartaSans(
-        color: Colors.white,
+        color: p.textPrimary,
         fontSize: 15,
         fontWeight: FontWeight.w600,
       ),
       bodyLarge: GoogleFonts.plusJakartaSans(
-        color: Colors.white.withValues(alpha: 0.9),
+        color: p.textPrimary,
         fontSize: 15,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
         height: 1.5,
       ),
       bodyMedium: GoogleFonts.plusJakartaSans(
-        color: Colors.white.withValues(alpha: 0.75),
+        color: p.textSecondary,
         fontSize: 13,
         fontWeight: FontWeight.w400,
         height: 1.4,
       ),
-      labelLarge: GoogleFonts.outfit(
-        color: Colors.white,
+      labelLarge: GoogleFonts.plusJakartaSans(
+        color: p.textPrimary,
         fontSize: 14,
         fontWeight: FontWeight.w700,
-        letterSpacing: 0.5,
+        letterSpacing: 0.3,
       ),
     );
 
     return ThemeData(
-      brightness: Brightness.dark,
+      brightness: isL ? Brightness.light : Brightness.dark,
       primaryColor: p.accent,
       scaffoldBackgroundColor: p.bgDark,
       textTheme: textTheme,
-      colorScheme: ColorScheme.dark(
-        primary: p.accent,
-        secondary: p.accentSecondary,
-        surface: p.bgCard,
-        error: p.alertRed,
-      ),
+      colorScheme: isL
+          ? ColorScheme.light(
+              primary: p.accent,
+              secondary: p.accentSecondary,
+              surface: p.bgCard,
+              error: p.alertRed,
+            )
+          : ColorScheme.dark(
+              primary: p.accent,
+              secondary: p.accentSecondary,
+              surface: p.bgCard,
+              error: p.alertRed,
+            ),
       appBarTheme: AppBarTheme(
-        backgroundColor: p.bgDark,
+        backgroundColor: p.bgCard,
         elevation: 0,
         centerTitle: false,
-        iconTheme: const IconThemeData(color: Colors.white),
-        titleTextStyle: GoogleFonts.outfit(
-          color: Colors.white,
+        scrolledUnderElevation: 1,
+        shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.06),
+        iconTheme: IconThemeData(color: p.textPrimary),
+        titleTextStyle: GoogleFonts.plusJakartaSans(
+          color: p.textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w800,
-          letterSpacing: 0.4,
+          letterSpacing: 0.2,
         ),
       ),
       cardTheme: CardThemeData(
@@ -399,8 +443,8 @@ class AppTheme {
         filled: true,
         fillColor: p.bgSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 14),
-        labelStyle: const TextStyle(color: Colors.white70, fontSize: 14),
+        hintStyle: TextStyle(color: p.textMuted, fontSize: 14),
+        labelStyle: TextStyle(color: p.textSecondary, fontSize: 14, fontWeight: FontWeight.w600),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: p.borderSubtle),
@@ -411,62 +455,52 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: p.accent, width: 1.8),
+          borderSide: BorderSide(color: p.accent, width: 2.0),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: p.accent,
-          foregroundColor: Colors.black,
-          textStyle: GoogleFonts.outfit(
+          foregroundColor: Colors.white,
+          textStyle: GoogleFonts.plusJakartaSans(
             fontWeight: FontWeight.w800,
             fontSize: 14,
-            letterSpacing: 0.5,
+            letterSpacing: 0.4,
           ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          elevation: 2,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          elevation: isL ? 1 : 2,
         ),
       ),
       useMaterial3: true,
     );
   }
 
-  static ThemeData get darkTheme => createThemeData(ThemePreset.tacticalAmber);
+  static ThemeData get lightTheme => createThemeData(ThemePreset.lightCleanSlate);
+  static ThemeData get darkTheme => createThemeData(ThemePreset.tacticalDark);
 
-  // --- GLASSMORPHIC & GLOW UTILITIES ---
-  static BoxDecoration glassBoxDecoration({
-    required AppThemePalette palette,
-    double borderRadius = 20,
-    bool glow = false,
-    Color? borderColor,
-  }) {
-    return BoxDecoration(
-      color: palette.bgCard.withValues(alpha: 0.72),
-      borderRadius: BorderRadius.circular(borderRadius),
-      border: Border.all(
-        color: borderColor ?? (glow ? palette.borderGlow : palette.borderSubtle),
-        width: glow ? 1.5 : 1.0,
-      ),
-      boxShadow: glow ? palette.glowShadow : palette.subtleCardShadow,
-    );
-  }
+  // Backward compatibility static aliases
+  static Color get bgDark => lightCleanSlatePalette.bgDark;
+  static Color get bgCard => lightCleanSlatePalette.bgCard;
+  static Color get bgCardElevated => lightCleanSlatePalette.bgCardElevated;
+  static Color get bgSurface => lightCleanSlatePalette.bgSurface;
+  static const Color amberAccent = Color(0xFFD97706);
+  static const Color amberGlow = Color(0xFFF59E0B);
+  static const Color cyanAccent = Color(0xFF0284C7);
+  static const Color cyanGlow = Color(0xFF38BDF8);
+  static const Color emeraldAccent = Color(0xFF059669);
+  static const Color roseAlert = Color(0xFFDC2626);
+  static const Color roseAlertBg = Color(0xFFFEF2F2);
+  static Color get borderSubtle => lightCleanSlatePalette.borderSubtle;
+  static Color get borderMedium => lightCleanSlatePalette.borderMedium;
+  static Color get borderGlowAmber => lightCleanSlatePalette.borderGlow;
+  static Color get borderGlowCyan => lightCleanSlatePalette.borderGlowSecondary;
+  static LinearGradient get amberGradient => lightCleanSlatePalette.primaryGradient;
+  static LinearGradient get cyanGradient => lightCleanSlatePalette.accentGradient;
+  static LinearGradient get darkCardGradient => lightCleanSlatePalette.cardGradient;
+  static LinearGradient get alertGradient => lightCleanSlatePalette.alertGradient;
 
-  static BoxDecoration gradientCardDecoration({
-    required AppThemePalette palette,
-    double borderRadius = 20,
-    bool glow = false,
-  }) {
-    return BoxDecoration(
-      gradient: palette.cardGradient,
-      borderRadius: BorderRadius.circular(borderRadius),
-      border: Border.all(
-        color: glow ? palette.borderGlow : palette.borderSubtle,
-        width: glow ? 1.5 : 1.0,
-      ),
-      boxShadow: glow ? palette.glowShadow : palette.subtleCardShadow,
-    );
-  }
-
+  // --- STYLING HELPERS ---
   static TextStyle monoStyle({
     Color? color,
     double fontSize = 13,
@@ -474,7 +508,7 @@ class AppTheme {
     double letterSpacing = 0.5,
   }) {
     return GoogleFonts.jetBrainsMono(
-      color: color ?? Colors.white,
+      color: color,
       fontSize: fontSize,
       fontWeight: fontWeight,
       letterSpacing: letterSpacing,
@@ -485,10 +519,10 @@ class AppTheme {
     Color? color,
     double fontSize = 20,
     FontWeight fontWeight = FontWeight.w800,
-    double letterSpacing = 0.5,
+    double letterSpacing = 0.2,
   }) {
-    return GoogleFonts.outfit(
-      color: color ?? Colors.white,
+    return GoogleFonts.plusJakartaSans(
+      color: color,
       fontSize: fontSize,
       fontWeight: fontWeight,
       letterSpacing: letterSpacing,
@@ -498,7 +532,7 @@ class AppTheme {
 
 // --- CONTROLLER FOR RUNTIME THEME SWITCHING ---
 class ThemeController extends ChangeNotifier {
-  ThemePreset _currentPreset = ThemePreset.tacticalAmber;
+  ThemePreset _currentPreset = ThemePreset.lightCleanSlate;
 
   ThemePreset get currentPreset => _currentPreset;
   AppThemePalette get palette => AppTheme.getPalette(_currentPreset);
@@ -511,7 +545,12 @@ class ThemeController extends ChangeNotifier {
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
     final savedId = prefs.getString('theme_name');
-    _currentPreset = ThemePresetExtension.fromId(savedId);
+    if (savedId == null || savedId == 'tactical_dark' || savedId == 'tactical_amber') {
+      _currentPreset = ThemePreset.lightCleanSlate;
+      await prefs.setString('theme_name', ThemePreset.lightCleanSlate.id);
+    } else {
+      _currentPreset = ThemePresetExtension.fromId(savedId);
+    }
     notifyListeners();
   }
 

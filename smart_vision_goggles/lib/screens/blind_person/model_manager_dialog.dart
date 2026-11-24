@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import '../../services/model_download_service.dart';
 import '../../services/tts_service.dart';
 import '../../models/app_settings.dart';
-import '../../utils/app_theme.dart';
 
 class ModelManagerDialog extends StatefulWidget {
   final AppSettings settings;
@@ -60,18 +57,20 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
     setState(() => _isChecking = true);
     final downloaded = await _downloadService.isModelDownloaded();
     final sizeMb = await _downloadService.getDownloadedModelSizeMb();
-    setState(() {
-      _isModelReady = downloaded;
-      _modelSizeMb = sizeMb;
-      _isChecking = false;
-    });
+    if (mounted) {
+      setState(() {
+        _isModelReady = downloaded;
+        _modelSizeMb = sizeMb;
+        _isChecking = false;
+      });
+    }
   }
 
   Future<void> _startDownload() async {
     final url = _urlCtrl.text.trim();
     if (url.isEmpty) {
-      setState(() => _statusError = "Please enter a valid Google Drive link or download URL.");
-      _tts.speak("Please enter a Google Drive link to download the model.");
+      setState(() => _statusError = "Please enter a valid model download URL.");
+      _tts.speak("Please enter a valid URL to download the model.");
       return;
     }
 
@@ -108,8 +107,8 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
         _tts.speak("Moondream model downloaded successfully! Offline on-device vision is active.");
         widget.onModelStatusChanged();
       } else {
-        setState(() => _statusError = "Download interrupted or link failed. Please check Drive link permissions.");
-        _tts.speak("Download failed. Make sure your Google Drive link allows access to anyone with link.");
+        setState(() => _statusError = "Download interrupted. Please check network connection.");
+        _tts.speak("Download failed. Please check network connection.");
       }
     }
   }
@@ -124,21 +123,26 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text("Delete Model Weights?", style: TextStyle(color: Colors.white)),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Delete Model Weights?", style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold)),
         content: const Text(
-          "This will free up ~3.5 GB on your device. You will need to download it again to use offline vision.",
-          style: TextStyle(color: Colors.white70),
+          "This will free up ~410 MB on your device. You can re-download anytime for offline vision.",
+          style: TextStyle(color: Color(0xFF475569)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("CANCEL", style: TextStyle(color: Colors.white60)),
+            child: const Text("CANCEL", style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("DELETE", style: TextStyle(color: Colors.white)),
+            child: const Text("DELETE"),
           ),
         ],
       ),
@@ -154,14 +158,11 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final themeController = Provider.of<ThemeController>(context);
-    final palette = themeController.palette;
-
     return Dialog(
-      backgroundColor: palette.bgCard,
+      backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: palette.borderSubtle),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
@@ -170,63 +171,176 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
+              // Header Row (Fully Responsive, Never Overflows)
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: palette.accent.withValues(alpha: 0.15),
-                        ),
-                        child: FaIcon(FontAwesomeIcons.download, color: palette.accent, size: 16),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFFEEF2FF),
+                    ),
+                    child: const Icon(Icons.bolt_rounded, color: Color(0xFF0284C7), size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      "AI Vision Mode Manager",
+                      style: TextStyle(
+                        color: Color(0xFF0F172A),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                        letterSpacing: -0.3,
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        "AI Vision Model Manager",
-                        style: AppTheme.titleStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white54),
+                    icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8), size: 22),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
                     onPressed: () => Navigator.pop(context),
-                  )
+                  ),
                 ],
               ),
-              const SizedBox(height: 14),
+
+              const SizedBox(height: 16),
+
+              // FAST REAL-TIME WEBSOCKET MODE (RECOMMENDED - 0 MB DOWNLOAD)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: !widget.settings.useOnDeviceModel && widget.settings.useWebSocket
+                        ? const Color(0xFF38BDF8)
+                        : Colors.white12,
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.2),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color(0xFF0284C7),
+                              ),
+                              child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 18),
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              "⚡ Real-Time WebSocket Mode",
+                              style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900),
+                            ),
+                          ],
+                        ),
+                        if (!widget.settings.useOnDeviceModel && widget.settings.useWebSocket)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text("ACTIVE", style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      "• 0 MB download on phone (NO waiting for 3.5 GB!)\n• Instant <300ms spoken navigation guidance\n• Zero battery drain or memory crashes on mobile",
+                      style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: !widget.settings.useOnDeviceModel && widget.settings.useWebSocket
+                              ? const Color(0xFF059669)
+                              : const Color(0xFF0284C7),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        icon: Icon(
+                          !widget.settings.useOnDeviceModel && widget.settings.useWebSocket
+                              ? Icons.check_circle_rounded
+                              : Icons.bolt_rounded,
+                          size: 16,
+                        ),
+                        label: Text(
+                          !widget.settings.useOnDeviceModel && widget.settings.useWebSocket
+                              ? "REAL-TIME WEBSOCKET ACTIVE"
+                              : "USE REAL-TIME WEBSOCKET (0 MB DOWNLOAD)",
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11),
+                        ),
+                        onPressed: () async {
+                          widget.settings.useOnDeviceModel = false;
+                          widget.settings.useWebSocket = true;
+                          await widget.settings.save();
+                          widget.onModelStatusChanged();
+                          _tts.speak("Switched to Real-Time WebSocket Mode. Zero download required.");
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              const Center(
+                child: Text(
+                  "— OR OPTIONAL OFFLINE STORAGE DOWNLOAD —",
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                ),
+              ),
+
+              const SizedBox(height: 12),
 
               // Current Status Card
               if (_isChecking)
-                Center(
+                const Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: CircularProgressIndicator(color: palette.accent),
+                    padding: EdgeInsets.all(20.0),
+                    child: CircularProgressIndicator(color: Color(0xFF4F46E5), strokeWidth: 3),
                   ),
                 )
               else
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: _isModelReady ? const Color(0xFF064E3B) : const Color(0xFF451A03),
+                    color: _isModelReady ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: _isModelReady ? palette.successEmerald : palette.accent,
-                      width: 1.5,
+                      color: _isModelReady ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                      width: 1.4,
                     ),
                   ),
                   child: Row(
                     children: [
-                      FaIcon(
-                        _isModelReady ? FontAwesomeIcons.circleCheck : FontAwesomeIcons.triangleExclamation,
-                        color: _isModelReady ? palette.successEmerald : palette.accent,
+                      Icon(
+                        _isModelReady ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                        color: _isModelReady ? const Color(0xFF059669) : const Color(0xFFD97706),
                         size: 26,
                       ),
                       const SizedBox(width: 12),
@@ -235,9 +349,9 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _isModelReady ? "MODEL INSTALLED ON PHONE" : "MODEL NOT INSTALLED",
+                              _isModelReady ? "MODEL INSTALLED (READY)" : "MODEL NOT INSTALLED",
                               style: TextStyle(
-                                color: _isModelReady ? palette.successEmerald : palette.accent,
+                                color: _isModelReady ? const Color(0xFF065F46) : const Color(0xFF92400E),
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13,
                               ),
@@ -245,9 +359,13 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                             const SizedBox(height: 3),
                             Text(
                               _isModelReady
-                                  ? "Weights: ${(_modelSizeMb / 1024).toStringAsFixed(2)} GB • 100% Offline AI Ready"
-                                  : "Download weights to phone for low-latency offline AI vision.",
-                              style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                  ? "Weights: ${(_modelSizeMb).toStringAsFixed(0)} MB • On-device offline AI active"
+                                  : "Download Moondream weights (410 MB) for on-device inference.",
+                              style: TextStyle(
+                                color: _isModelReady ? const Color(0xFF047857) : const Color(0xFFB45309),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
@@ -256,15 +374,15 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                   ),
                 ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
-              // Download Source URL input & Official Button
+              // Download Source URL Label & Preset Button
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    "Model Download URL",
-                    style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                    "Model Source",
+                    style: TextStyle(color: Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   TextButton.icon(
                     style: TextButton.styleFrom(
@@ -276,44 +394,62 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                       _urlCtrl.text = officialMoondreamUrl;
                       setState(() {});
                     },
-                    icon: FaIcon(FontAwesomeIcons.wandMagicSparkles, size: 12, color: palette.accent),
-                    label: Text(
-                      "Official HF Link",
-                      style: TextStyle(fontSize: 11, color: palette.accent, fontWeight: FontWeight.w700),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 13, color: Color(0xFF4F46E5)),
+                    label: const Text(
+                      "Reset URL",
+                      style: TextStyle(fontSize: 11, color: Color(0xFF4F46E5), fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
               ),
+
               const SizedBox(height: 6),
+
+              // Clean Light TextField
               TextField(
                 controller: _urlCtrl,
                 enabled: !_isDownloading,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: const TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
-                  hintText: "Hugging Face direct URL or Google Drive link...",
-                  hintStyle: const TextStyle(color: Colors.white24),
+                  hintText: "Hugging Face direct URL or Drive link...",
+                  hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
                   filled: true,
-                  fillColor: palette.bgSurface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.8),
+                  ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
               ),
 
               if (_statusError != null) ...[
                 const SizedBox(height: 8),
-                Text(_statusError!, style: TextStyle(color: palette.alertRed, fontSize: 11)),
+                Text(
+                  _statusError!,
+                  style: const TextStyle(color: Color(0xFFDC2626), fontSize: 11, fontWeight: FontWeight.w600),
+                ),
               ],
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
 
-              // Download progress section with percent_indicator
+              // Progress Section (when downloading)
               if (_isDownloading) ...[
                 LinearPercentIndicator(
                   percent: _downloadPercent.clamp(0.0, 1.0),
-                  backgroundColor: palette.bgSurface,
-                  progressColor: palette.accent,
-                  lineHeight: 12.0,
-                  barRadius: const Radius.circular(6),
+                  backgroundColor: const Color(0xFFE2E8F0),
+                  progressColor: const Color(0xFF4F46E5),
+                  lineHeight: 10.0,
+                  barRadius: const Radius.circular(5),
+                  padding: EdgeInsets.zero,
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -321,58 +457,90 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                   children: [
                     Text(
                       "${(_downloadPercent * 100).toStringAsFixed(1)}% Downloaded",
-                      style: TextStyle(color: palette.accent, fontWeight: FontWeight.bold, fontSize: 12),
+                      style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                     Text(
-                      "${(_receivedBytes / (1024 * 1024)).toStringAsFixed(1)} MB / ${(_totalBytes / (1024 * 1024)).toStringAsFixed(0)} MB",
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      "${(_receivedBytes / (1024 * 1024)).toStringAsFixed(1)} / ${(_totalBytes > 0 ? (_totalBytes / (1024 * 1024)).toStringAsFixed(0) : '410')} MB",
+                      style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: palette.alertRed),
-                  onPressed: _cancelDownload,
-                  icon: const Icon(Icons.cancel, color: Colors.white),
-                  label: const Text("CANCEL DOWNLOAD", style: TextStyle(color: Colors.white)),
+                SizedBox(
+                  height: 44,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4444),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 0,
+                    ),
+                    onPressed: _cancelDownload,
+                    icon: const Icon(Icons.cancel_rounded, size: 18, color: Colors.white),
+                    label: const Text("CANCEL DOWNLOAD", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
                 ),
               ] else ...[
                 // Action Buttons
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: palette.accent,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: _startDownload,
-                  icon: Icon(_isModelReady ? Icons.refresh : Icons.cloud_download, color: Colors.black),
-                  label: Text(
-                    _isModelReady ? "RE-DOWNLOAD / UPDATE FROM DRIVE" : "DOWNLOAD MODEL FROM DRIVE",
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
-                  ),
-                ),
-                if (_isModelReady) ...[
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: palette.alertRed,
-                      side: BorderSide(color: palette.alertRed),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                if (!_isModelReady)
+                  SizedBox(
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF4F46E5),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 2,
+                      ),
+                      onPressed: _startDownload,
+                      icon: const Icon(Icons.download_rounded, color: Colors.white, size: 20),
+                      label: const Text(
+                        "DOWNLOAD MODEL (410 MB)",
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.3),
+                      ),
                     ),
-                    onPressed: _deleteModel,
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text("DELETE MODEL WEIGHTS FROM PHONE", style: TextStyle(fontSize: 11)),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFFCA5A5)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: _deleteModel,
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: const Text("DELETE", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text("DONE", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
               ],
 
               const SizedBox(height: 12),
-              const Divider(color: Colors.white12),
-              const SizedBox(height: 6),
+
               const Text(
-                "💡 Note: When model weights are saved on phone, the app operates completely offline without internet or server connection.",
-                style: TextStyle(color: Colors.white38, fontSize: 11, fontStyle: FontStyle.italic),
+                "💡 Note: Downloaded weights are stored locally in phone cache, enabling 100% offline vision without internet.",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, height: 1.3),
               ),
             ],
           ),

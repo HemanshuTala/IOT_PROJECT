@@ -174,6 +174,39 @@ module.exports = function (io) {
     }
   });
 
+  // GET /api/connection/family-circle/:childId
+  // Retrieves all parents/caretakers linked to a child (Multi-Parent Support)
+  router.get('/family-circle/:childId', optionalAuth, async (req, res) => {
+    try {
+      const child = await User.findById(req.params.childId).populate({
+        path: 'linkedCaretakers',
+        select: 'name phoneNumber email role createdAt'
+      });
+
+      if (!child) {
+        return res.status(404).json({ success: false, error: 'Child not found' });
+      }
+
+      return res.json({
+        success: true,
+        childName: child.name,
+        childId: child._id,
+        pairingCode: child.pairingCode,
+        totalGuardians: child.linkedCaretakers ? child.linkedCaretakers.length : 0,
+        guardians: (child.linkedCaretakers || []).map(c => ({
+          id: c._id,
+          name: c.name,
+          phoneNumber: c.phoneNumber,
+          email: c.email || 'N/A',
+          joinedAt: c.createdAt
+        }))
+      });
+    } catch (error) {
+      console.error('Family Circle Error:', error);
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // POST /api/connection/unlink
   // Unlink child & caretaker
   router.post('/unlink', authenticateToken, async (req, res) => {

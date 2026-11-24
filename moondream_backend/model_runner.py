@@ -32,7 +32,8 @@ class MoondreamRunner:
     def load_model(self):
         """Loads Moondream model and tokenizer into memory."""
         try:
-            from transformers import AutoModelForCausalLM, CodeGenTokenizerFast
+            from transformers import AutoModelForCausalLM, CodeGenTokenizerFast, PreTrainedModel
+            PreTrainedModel.all_tied_weights_keys = {}
 
             logger.info(f"Loading Moondream model '{self.model_id}' on {self.device} ({self.dtype})...")
             start_t = time.time()

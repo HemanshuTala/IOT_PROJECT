@@ -11,7 +11,9 @@ class AppSettings {
   int autoIntervalSec;
   double fallImpactThreshold; // in G (e.g. 2.8G)
   bool usePhoneCamera;
-  bool useOnDeviceModel; // Runs AI vision locally on mobile device (NO SERVER)
+  bool useOnDeviceModel; // Runs AI vision locally on mobile device (3.5 GB download required)
+  bool useWebSocket; // Real-time ultra-fast WebSocket streaming (0 MB download on phone)
+  String webSocketUrl; // e.g. ws://10.206.1.113:8000/ws/vision
   String googleDriveModelUrl; // Google Drive or direct link to model weights
   String themeName; // 'tactical_amber', 'neon_cyan', 'emerald_shield', 'amethyst_violet'
 
@@ -26,10 +28,24 @@ class AppSettings {
     this.autoIntervalSec = 5,
     this.fallImpactThreshold = 2.8,
     this.usePhoneCamera = true,
-    this.useOnDeviceModel = true,
+    this.useOnDeviceModel = false, // Default to false: use fast WebSocket/API so phone needs 0 MB download
+    this.useWebSocket = true,
+    this.webSocketUrl = 'ws://10.206.1.113:8000/ws/vision',
     this.googleDriveModelUrl = 'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors',
     this.themeName = 'tactical_amber',
   });
+
+  String get effectiveWsUrl {
+    if (webSocketUrl.isNotEmpty) return webSocketUrl;
+    // Derive from backendUrl
+    final uri = Uri.tryParse(backendUrl);
+    if (uri != null) {
+      final scheme = uri.scheme == 'https' ? 'wss' : 'ws';
+      final portPart = (uri.hasPort && uri.port != 80 && uri.port != 443) ? ':${uri.port}' : '';
+      return '$scheme://${uri.host}$portPart/ws/vision';
+    }
+    return 'ws://10.206.1.113:8000/ws/vision';
+  }
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -44,7 +60,9 @@ class AppSettings {
       autoIntervalSec: prefs.getInt('auto_interval_sec') ?? 5,
       fallImpactThreshold: prefs.getDouble('fall_threshold') ?? 2.8,
       usePhoneCamera: prefs.getBool('use_phone_camera') ?? true,
-      useOnDeviceModel: prefs.getBool('use_on_device_model') ?? true,
+      useOnDeviceModel: prefs.getBool('use_on_device_model') ?? false,
+      useWebSocket: prefs.getBool('use_websocket') ?? true,
+      webSocketUrl: prefs.getString('websocket_url') ?? 'ws://10.206.1.113:8000/ws/vision',
       googleDriveModelUrl: prefs.getString('google_drive_model_url') ?? 'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors',
       themeName: prefs.getString('theme_name') ?? 'tactical_amber',
     );
@@ -63,6 +81,8 @@ class AppSettings {
     await prefs.setDouble('fall_threshold', fallImpactThreshold);
     await prefs.setBool('use_phone_camera', usePhoneCamera);
     await prefs.setBool('use_on_device_model', useOnDeviceModel);
+    await prefs.setBool('use_websocket', useWebSocket);
+    await prefs.setString('websocket_url', webSocketUrl);
     await prefs.setString('google_drive_model_url', googleDriveModelUrl);
     await prefs.setString('theme_name', themeName);
   }

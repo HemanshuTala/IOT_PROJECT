@@ -119,6 +119,33 @@ class ConnectionService {
     );
   }
 
+  // Fetch all parents/guardians linked to a child (Multi-Parent Support)
+  Future<List<Map<String, dynamic>>> getFamilyCircle({
+    required String backendUrl,
+    required String childId,
+    String? token,
+  }) async {
+    try {
+      final uri = Uri.parse('$backendUrl/api/connection/family-circle/$childId');
+      final response = await http.get(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 6));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final list = data['guardians'] as List<dynamic>?;
+        if (list != null) {
+          return list.map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
   // Push live telemetry from goggles / child
   Future<void> pingTelemetry({
     required String backendUrl,

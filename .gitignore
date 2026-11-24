@@ -45,3 +45,22 @@ moondream_backend/snapshots/*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Root screenshots & temp assets
+/*.png
+
+# Root stray flutter template files (actual flutter project is in smart_vision_goggles/)
+/android/
+/ios/
+/lib/
+/linux/
+/macos/
+/web/
+/windows/
+/test/
+/pubspec.yaml
+/pubspec.lock
+/analysis_options.yaml
+/.metadata
+/*.iml
+

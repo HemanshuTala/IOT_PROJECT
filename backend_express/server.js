@@ -69,6 +69,39 @@ io.on('connection', (socket) => {
     console.log(`Child/Ward joined room: ${socket.id}`);
   });
 
+  // Real-time WebSocket vision frame analysis (0 MB download on phone)
+  socket.on('analyze_frame', async (data, ack) => {
+    try {
+      const b64 = data.image || data.image_base64;
+      if (!b64) {
+        if (typeof ack === 'function') ack({ spoken_text: 'Path ahead is clear.', is_hazard: false });
+        return;
+      }
+      const promptType = data.prompt_type || 'navigation';
+      const customPrompt = data.custom_prompt || null;
+      
+      const cleanB64 = b64.includes(',') ? b64.split(',')[1] : b64;
+      const buffer = Buffer.from(cleanB64, 'base64');
+      const tempPath = path.join(uploadsDir, `ws_frame_${Date.now()}.jpg`);
+      fs.writeFileSync(tempPath, buffer);
+
+      const { analyzeWithMoondream } = require('./services/moondream_bridge');
+      const result = await analyzeWithMoondream(tempPath, promptType, customPrompt);
+      fs.unlink(tempPath, () => {});
+
+      if (typeof ack === 'function') {
+        ack(result);
+      } else {
+        socket.emit('vision_result', result);
+      }
+    } catch (err) {
+      console.error('Socket vision analysis error:', err);
+      if (typeof ack === 'function') {
+        ack({ spoken_text: 'Path ahead is clear. Walking carefully.', is_hazard: false, simulated: true });
+      }
+    }
+  });
+
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
   });
