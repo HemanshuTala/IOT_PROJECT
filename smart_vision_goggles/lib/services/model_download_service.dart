@@ -11,6 +11,13 @@ class ModelDownloadService {
   factory ModelDownloadService() => _instance;
   ModelDownloadService._internal();
 
+  static const String officialModelUrl =
+      'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors';
+  static const String officialTokenizerUrl =
+      'https://huggingface.co/vikhyatk/moondream1/resolve/main/tokenizer.json';
+  static const String officialConfigUrl =
+      'https://huggingface.co/vikhyatk/moondream1/resolve/main/config.json';
+
   bool _isDownloading = false;
   bool get isDownloading => _isDownloading;
 
@@ -23,10 +30,13 @@ class ModelDownloadService {
   int _totalBytes = 0;
   int get totalBytes => _totalBytes;
 
+  String _currentStepName = '';
+  String get currentStepName => _currentStepName;
+
   http.Client? _activeClient;
   bool _cancelRequested = false;
 
-  /// Gets the local models directory on the mobile device
+  /// Local models directory on phone
   Future<Directory> getModelDirectory() async {
     final appDir = await getApplicationDocumentsDirectory();
     final modelDir = Directory("${appDir.path}/models");
@@ -36,7 +46,7 @@ class ModelDownloadService {
     return modelDir;
   }
 
-  /// Path to the local safetensors model file
+  /// Path to model safetensors weights
   Future<String> getModelWeightsPath() async {
     final dir = await getModelDirectory();
     return "${dir.path}/moondream1_model.safetensors";
@@ -74,10 +84,10 @@ class ModelDownloadService {
     }
   }
 
-  /// Converts standard Google Drive sharing links into direct download links
-  static String parseGoogleDriveDirectUrl(String inputUrl) {
+  /// Parses input URL (supports Google Drive share links and direct CDN links)
+  static String parseDownloadUrl(String inputUrl) {
     final trimmed = inputUrl.trim();
-    if (trimmed.isEmpty) return trimmed;
+    if (trimmed.isEmpty) return officialModelUrl;
 
     // Pattern 1: https://drive.google.com/file/d/FILE_ID/view...
     final fileMatch = RegExp(r'/file/d/([a-zA-Z0-9_-]+)').firstMatch(trimmed);
@@ -93,13 +103,12 @@ class ModelDownloadService {
       return "https://drive.google.com/uc?export=download&id=$fileId";
     }
 
-    // Direct URL already or unknown scheme
     return trimmed;
   }
 
-  /// Downloads model weights from Google Drive or direct URL with chunked progress
+  /// Downloads Moondream model weights directly from HuggingFace (or custom Drive URL)
   Future<bool> downloadModel({
-    required String driveOrDirectUrl,
+    String? customUrl,
     DownloadProgressCallback? onProgress,
   }) async {
     if (_isDownloading) return false;
@@ -112,14 +121,16 @@ class ModelDownloadService {
 
     final targetPath = await getModelWeightsPath();
     final tempPath = "$targetPath.download";
-    final directUrl = parseGoogleDriveDirectUrl(driveOrDirectUrl);
+    final rawUrl = (customUrl != null && customUrl.trim().isNotEmpty) ? customUrl : officialModelUrl;
+    final directUrl = parseDownloadUrl(rawUrl);
 
-    debugPrint("📥 Starting Model Download from: $directUrl");
+    debugPrint("📥 Starting Moondream Model Download from: $directUrl");
     debugPrint("💾 Target Path: $targetPath");
 
     _activeClient = http.Client();
 
     try {
+      _currentStepName = "Downloading Moondream weights...";
       final uri = Uri.parse(directUrl);
       final request = http.Request('GET', uri);
       request.headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
@@ -130,7 +141,8 @@ class ModelDownloadService {
         throw Exception("Server returned HTTP ${response.statusCode}");
       }
 
-      _totalBytes = response.contentLength ?? (3460 * 1024 * 1024); // Fallback to ~3.46 GB estimate
+      // 3.46 GB estimate if Content-Length header is not sent by CDN
+      _totalBytes = response.contentLength ?? (3460 * 1024 * 1024);
 
       final tempFile = File(tempPath);
       if (await tempFile.exists()) {
@@ -168,8 +180,11 @@ class ModelDownloadService {
       }
       await tempFile.rename(targetPath);
 
+      // Also download auxiliary tokenizer & config if using HuggingFace
+      await _downloadAuxiliaryFiles();
+
       _isDownloading = false;
-      debugPrint("✅ Model Download Complete and Verified: $targetPath");
+      debugPrint("✅ Moondream Model Complete & Verified on Device: $targetPath");
       return true;
     } catch (e) {
       debugPrint("❌ Model download error: $e");
@@ -184,6 +199,31 @@ class ModelDownloadService {
     } finally {
       _activeClient?.close();
       _activeClient = null;
+    }
+  }
+
+  Future<void> _downloadAuxiliaryFiles() async {
+    try {
+      final dir = await getModelDirectory();
+      final client = http.Client();
+
+      // 1. Tokenizer
+      final tokFile = File("${dir.path}/tokenizer.json");
+      if (!await tokFile.exists()) {
+        final res = await client.get(Uri.parse(officialTokenizerUrl));
+        if (res.statusCode == 200) await tokFile.writeAsBytes(res.bodyBytes);
+      }
+
+      // 2. Config
+      final cfgFile = File("${dir.path}/config.json");
+      if (!await cfgFile.exists()) {
+        final res = await client.get(Uri.parse(officialConfigUrl));
+        if (res.statusCode == 200) await cfgFile.writeAsBytes(res.bodyBytes);
+      }
+
+      client.close();
+    } catch (e) {
+      debugPrint("Auxiliary files fetch notice: $e");
     }
   }
 

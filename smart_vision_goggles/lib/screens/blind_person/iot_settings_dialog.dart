@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../models/app_settings.dart';
 import '../../utils/app_theme.dart';
 
@@ -57,11 +59,14 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final themeController = Provider.of<ThemeController>(context);
+    final palette = themeController.palette;
+
     return Dialog(
-      backgroundColor: AppTheme.bgCard,
+      backgroundColor: palette.bgCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppTheme.borderSubtle),
+        side: BorderSide(color: palette.borderSubtle),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
@@ -82,14 +87,14 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppTheme.cyanAccent.withValues(alpha: 0.15),
+                          color: palette.accent.withValues(alpha: 0.15),
                         ),
-                        child: const Icon(Icons.tune_rounded, color: AppTheme.cyanAccent, size: 20),
+                        child: FaIcon(FontAwesomeIcons.sliders, color: palette.accent, size: 16),
                       ),
                       const SizedBox(width: 10),
-                      const Text(
+                      Text(
                         "System & Hardware Setup",
-                        style: TextStyle(
+                        style: AppTheme.titleStyle(
                           color: Colors.white,
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
@@ -106,21 +111,89 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
 
               const SizedBox(height: 16),
 
+              // SECTION 0: THEME & AESTHETICS SELECTOR
+              _buildSectionTitle("VISUAL THEME & AESTHETICS", palette),
+              const SizedBox(height: 8),
+
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.bgSurface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: palette.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: ThemePreset.values.map((preset) {
+                          final isSelected = themeController.currentPreset == preset;
+                          final p = AppTheme.getPalette(preset);
+                          return GestureDetector(
+                            onTap: () {
+                              themeController.setPreset(preset);
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isSelected ? p.accent.withValues(alpha: 0.2) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected ? p.accent : Colors.white12,
+                                  width: isSelected ? 1.8 : 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 12,
+                                    height: 12,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: p.primaryGradient,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    preset.displayName,
+                                    style: TextStyle(
+                                      color: isSelected ? p.accent : Colors.white70,
+                                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
               // SECTION 1: AI VISION PROCESSING ENGINE
-              _buildSectionTitle("AI VISION ENGINE"),
+              _buildSectionTitle("AI VISION ENGINE", palette),
               const SizedBox(height: 8),
 
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: _useOnDeviceModel
-                      ? AppTheme.emeraldAccent.withValues(alpha: 0.1)
-                      : const Color(0xFF0F172A),
+                      ? palette.successEmerald.withValues(alpha: 0.1)
+                      : palette.bgSurface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: _useOnDeviceModel
-                        ? AppTheme.emeraldAccent.withValues(alpha: 0.5)
-                        : AppTheme.borderSubtle,
+                        ? palette.successEmerald.withValues(alpha: 0.5)
+                        : palette.borderSubtle,
                   ),
                 ),
                 child: Column(
@@ -131,12 +204,12 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              _useOnDeviceModel ? Icons.memory_rounded : Icons.cloud_outlined,
-                              color: _useOnDeviceModel ? AppTheme.emeraldAccent : AppTheme.cyanAccent,
-                              size: 20,
+                            FaIcon(
+                              _useOnDeviceModel ? FontAwesomeIcons.microchip : FontAwesomeIcons.cloud,
+                              color: _useOnDeviceModel ? palette.successEmerald : palette.accent,
+                              size: 18,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 10),
                             Text(
                               _useOnDeviceModel ? "Embedded On-Device AI" : "Cloud Moondream AI",
                               style: const TextStyle(
@@ -149,8 +222,8 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                         ),
                         Switch(
                           value: _useOnDeviceModel,
-                          activeThumbColor: AppTheme.emeraldAccent,
-                          activeTrackColor: AppTheme.emeraldAccent.withValues(alpha: 0.3),
+                          activeThumbColor: palette.successEmerald,
+                          activeTrackColor: palette.successEmerald.withValues(alpha: 0.3),
                           onChanged: (v) => setState(() => _useOnDeviceModel = v),
                         ),
                       ],
@@ -169,19 +242,21 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
               const SizedBox(height: 16),
 
               // SECTION 2: HARDWARE & NETWORK
-              _buildSectionTitle("CONNECTIVITY & HARDWARE"),
+              _buildSectionTitle("CONNECTIVITY & HARDWARE", palette),
               const SizedBox(height: 8),
 
               _buildInputField(
+                palette: palette,
                 label: "Express Backend URL (Caretaker Alerts)",
                 controller: _backendCtrl,
-                hintText: "http://192.168.1.100:5000",
+                hintText: "https://iot-project-cuo6.onrender.com",
                 icon: Icons.dns_rounded,
               ),
 
               const SizedBox(height: 10),
 
               _buildInputField(
+                palette: palette,
                 label: "ESP32-CAM Goggles Video Stream URL",
                 controller: _esp32Ctrl,
                 hintText: "http://192.168.1.105/capture",
@@ -193,9 +268,9 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
+                  color: palette.bgSurface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.borderSubtle),
+                  border: Border.all(color: palette.borderSubtle),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -212,8 +287,8 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                     ),
                     Switch(
                       value: _usePhoneCamera,
-                      activeThumbColor: AppTheme.cyanAccent,
-                      activeTrackColor: AppTheme.cyanAccent.withValues(alpha: 0.3),
+                      activeThumbColor: palette.accent,
+                      activeTrackColor: palette.accent.withValues(alpha: 0.3),
                       onChanged: (v) => setState(() => _usePhoneCamera = v),
                     ),
                   ],
@@ -223,10 +298,11 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
               const SizedBox(height: 16),
 
               // SECTION 3: EMERGENCY CONTACTS & USER PROFILE
-              _buildSectionTitle("EMERGENCY PROFILE"),
+              _buildSectionTitle("EMERGENCY PROFILE", palette),
               const SizedBox(height: 8),
 
               _buildInputField(
+                palette: palette,
                 label: "Blind User Name",
                 controller: _userNameCtrl,
                 hintText: "e.g. Alex",
@@ -236,6 +312,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
               const SizedBox(height: 10),
 
               _buildInputField(
+                palette: palette,
                 label: "Caretaker / Guardian Phone",
                 controller: _caretakerPhoneCtrl,
                 hintText: "+1234567890",
@@ -246,6 +323,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
               const SizedBox(height: 10),
 
               _buildInputField(
+                palette: palette,
                 label: "Blind User Phone (For Caretaker to Call)",
                 controller: _blindPhoneCtrl,
                 hintText: "+1234567890",
@@ -256,15 +334,15 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
               const SizedBox(height: 16),
 
               // SECTION 4: TWILIO CLOUD ALERTS
-              _buildSectionTitle("TWILIO CLOUD SMS & CALL AUTOMATION"),
+              _buildSectionTitle("TWILIO CLOUD SMS & CALL AUTOMATION", palette),
               const SizedBox(height: 8),
 
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
+                  color: palette.bgSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.borderSubtle),
+                  border: Border.all(color: palette.borderSubtle),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,9 +353,9 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: AppTheme.emeraldAccent.withValues(alpha: 0.15),
+                            color: palette.successEmerald.withValues(alpha: 0.15),
                           ),
-                          child: const Icon(Icons.check_circle_rounded, color: AppTheme.emeraldAccent, size: 16),
+                          child: Icon(Icons.check_circle_rounded, color: palette.successEmerald, size: 16),
                         ),
                         const SizedBox(width: 8),
                         const Text(
@@ -288,7 +366,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      "• API Key SID: SK9a3b91ce1dc2521a368d20f579125137\n• Auto-dispatches emergency SMS with live GPS Maps\n• Auto-calls parent phone with Text-to-Speech voice",
+                      "• Auto-dispatches emergency SMS with live GPS Maps\n• Auto-calls parent phone with Text-to-Speech voice",
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11, height: 1.4),
                     ),
                   ],
@@ -298,15 +376,15 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
               const SizedBox(height: 16),
 
               // SECTION 5: FALL SENSITIVITY
-              _buildSectionTitle("FALL SENSOR SENSITIVITY"),
+              _buildSectionTitle("FALL SENSOR SENSITIVITY", palette),
               const SizedBox(height: 8),
 
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
+                  color: palette.bgSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.borderSubtle),
+                  border: Border.all(color: palette.borderSubtle),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -321,13 +399,13 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppTheme.amberAccent.withValues(alpha: 0.15),
+                            color: palette.accent.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             "${_fallThreshold.toStringAsFixed(1)} G",
-                            style: const TextStyle(
-                              color: AppTheme.amberAccent,
+                            style: AppTheme.monoStyle(
+                              color: palette.accent,
                               fontWeight: FontWeight.w900,
                               fontSize: 13,
                             ),
@@ -346,7 +424,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                       max: 4.5,
                       divisions: 30,
                       label: "${_fallThreshold.toStringAsFixed(1)}G",
-                      activeColor: AppTheme.amberAccent,
+                      activeColor: palette.accent,
                       inactiveColor: Colors.white12,
                       onChanged: (v) => setState(() => _fallThreshold = v),
                     ),
@@ -363,7 +441,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white70,
-                        side: BorderSide(color: AppTheme.borderSubtle),
+                        side: BorderSide(color: palette.borderSubtle),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
@@ -375,8 +453,8 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.cyanAccent,
-                        foregroundColor: const Color(0xFF0A0E17),
+                        backgroundColor: palette.accent,
+                        foregroundColor: Colors.black,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         elevation: 3,
@@ -390,18 +468,23 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
                         widget.settings.usePhoneCamera = _usePhoneCamera;
                         widget.settings.useOnDeviceModel = _useOnDeviceModel;
                         widget.settings.fallImpactThreshold = _fallThreshold;
+                        widget.settings.themeName = themeController.currentPreset.id;
                         await widget.settings.save();
                         widget.onSaved(widget.settings);
                         if (context.mounted) Navigator.pop(context);
                       },
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.save_rounded, size: 18),
-                          SizedBox(width: 6),
+                          const Icon(Icons.save_rounded, size: 18, color: Colors.black),
+                          const SizedBox(width: 6),
                           Text(
                             "SAVE CONFIG",
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                              color: Colors.black,
+                            ),
                           ),
                         ],
                       ),
@@ -416,11 +499,11 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(String title, AppThemePalette palette) {
     return Text(
       title,
-      style: TextStyle(
-        color: AppTheme.cyanAccent,
+      style: AppTheme.monoStyle(
+        color: palette.accent,
         fontSize: 11,
         fontWeight: FontWeight.w900,
         letterSpacing: 1.0,
@@ -429,6 +512,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
   }
 
   Widget _buildInputField({
+    required AppThemePalette palette,
     required String label,
     required TextEditingController controller,
     required String hintText,
@@ -454,7 +538,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
           decoration: InputDecoration(
             hintText: hintText,
             prefixIcon: Icon(icon, color: Colors.white38, size: 18),
-            fillColor: const Color(0xFF0F172A),
+            fillColor: palette.bgSurface,
           ),
         ),
       ],

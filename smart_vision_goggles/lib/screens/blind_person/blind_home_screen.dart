@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:camera/camera.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:percent_indicator/circular_percent_indicator.dart';
 import '../../providers/blind_user_provider.dart';
 import 'iot_settings_dialog.dart';
 import 'model_manager_dialog.dart';
+import '../common/theme_selector_sheet.dart';
 import '../../utils/app_theme.dart';
 
 class BlindHomeScreen extends StatelessWidget {
@@ -12,28 +16,51 @@ class BlindHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final blindProvider = Provider.of<BlindUserProvider>(context);
+    final themeController = Provider.of<ThemeController>(context);
+    final palette = themeController.palette;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF000000), // Pure Black for maximum contrast & OLED power saving
+      backgroundColor: Colors.black, // Pure black for OLED power saving & maximum accessibility contrast
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0D121F),
+        backgroundColor: palette.bgDark,
         elevation: 0,
         centerTitle: false,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppTheme.amberAccent, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: palette.accent, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          "Blind Assistant",
-          style: TextStyle(
-            color: AppTheme.amberAccent,
-            fontWeight: FontWeight.w900,
-            fontSize: 18,
-            letterSpacing: 0.5,
-          ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: palette.accent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: FaIcon(FontAwesomeIcons.glasses, color: palette.accent, size: 16),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              "Blind Assistant",
+              style: AppTheme.titleStyle(
+                color: palette.accent,
+                fontWeight: FontWeight.w900,
+                fontSize: 17,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
         ),
         actions: [
+          // Theme Switcher Button
           IconButton(
+            tooltip: "Change Theme",
+            icon: FaIcon(FontAwesomeIcons.palette, color: palette.accent, size: 17),
+            onPressed: () => ThemeSelectorSheet.show(context),
+          ),
+          // Model Offline Manager Button
+          IconButton(
+            tooltip: "Offline AI Model Manager",
             icon: const Icon(Icons.download_for_offline_outlined, color: Colors.white70),
             onPressed: () {
               showDialog(
@@ -45,7 +72,9 @@ class BlindHomeScreen extends StatelessWidget {
               );
             },
           ),
+          // Settings Button
           IconButton(
+            tooltip: "Hardware Settings",
             icon: const Icon(Icons.tune_rounded, color: Colors.white70),
             onPressed: () {
               showDialog(
@@ -82,26 +111,38 @@ class BlindHomeScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF111827),
-                        borderRadius: BorderRadius.circular(12),
+                        color: palette.bgCard,
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: blindProvider.isMonitoringFall
-                              ? AppTheme.emeraldAccent.withValues(alpha: 0.6)
-                              : AppTheme.roseAlert.withValues(alpha: 0.6),
+                              ? palette.successEmerald.withValues(alpha: 0.6)
+                              : palette.alertRed.withValues(alpha: 0.6),
                         ),
                       ),
                       child: Row(
                         children: [
                           Container(
-                            width: 8,
-                            height: 8,
+                            width: 9,
+                            height: 9,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: blindProvider.isMonitoringFall
-                                  ? AppTheme.emeraldAccent
-                                  : AppTheme.roseAlert,
+                                  ? palette.successEmerald
+                                  : palette.alertRed,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: (blindProvider.isMonitoringFall
+                                          ? palette.successEmerald
+                                          : palette.alertRed)
+                                      .withValues(alpha: 0.7),
+                                  blurRadius: 6,
+                                  spreadRadius: 1,
+                                ),
+                              ],
                             ),
-                          ),
+                          )
+                              .animate(onPlay: (c) => c.repeat(reverse: true))
+                              .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.2, 1.2)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -110,7 +151,7 @@ class BlindHomeScreen extends StatelessWidget {
                                       ? "OFFLINE MOONDREAM (READY)"
                                       : "ON-DEVICE AI (ACTIVE)")
                                   : "SERVER CLOUD VISION",
-                              style: const TextStyle(
+                              style: AppTheme.monoStyle(
                                 color: Colors.white,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -121,35 +162,46 @@ class BlindHomeScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
+                          // Live G-Force Gauge Badge
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: AppTheme.cyanAccent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              "${blindProvider.liveAccelMagnitude.toStringAsFixed(2)} G",
-                              style: const TextStyle(
-                                color: AppTheme.cyanAccent,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 12,
+                              color: palette.accentSecondary.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: palette.accentSecondary.withValues(alpha: 0.4),
                               ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                FaIcon(FontAwesomeIcons.waveSquare, size: 10, color: palette.accentSecondary),
+                                const SizedBox(width: 5),
+                                Text(
+                                  "${blindProvider.liveAccelMagnitude.toStringAsFixed(2)} G",
+                                  style: AppTheme.monoStyle(
+                                    color: palette.accentSecondary,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
 
                     // Family Parent-Child Pairing Code Strip
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
-                        color: AppTheme.amberAccent.withValues(alpha: 0.12),
+                        color: palette.accent.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: AppTheme.amberAccent.withValues(alpha: 0.5),
+                          color: palette.accent.withValues(alpha: 0.45),
                           width: 1.2,
                         ),
                       ),
@@ -158,7 +210,7 @@ class BlindHomeScreen extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.family_restroom_rounded, color: AppTheme.amberAccent, size: 20),
+                              FaIcon(FontAwesomeIcons.peopleRoof, color: palette.accent, size: 16),
                               const SizedBox(width: 8),
                               const Text(
                                 "PAIR CODE: ",
@@ -166,8 +218,8 @@ class BlindHomeScreen extends StatelessWidget {
                               ),
                               Text(
                                 blindProvider.pairingCode,
-                                style: const TextStyle(
-                                  color: AppTheme.amberAccent,
+                                style: AppTheme.monoStyle(
+                                  color: palette.accent,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 2.5,
@@ -177,24 +229,24 @@ class BlindHomeScreen extends StatelessWidget {
                           ),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.amberAccent,
-                              foregroundColor: const Color(0xFF0A0E17),
+                              backgroundColor: palette.accent,
+                              foregroundColor: Colors.black,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               elevation: 0,
                             ),
                             onPressed: () => blindProvider.speakPairingCode(),
-                            icon: const Icon(Icons.volume_up_rounded, size: 16),
+                            icon: const Icon(Icons.volume_up_rounded, size: 16, color: Colors.black),
                             label: const Text(
                               "SPEAK CODE",
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.black),
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
 
                     // Camera Viewport HUD Preview (Phone Camera or ESP32-CAM)
                     Expanded(
@@ -203,10 +255,10 @@ class BlindHomeScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(18),
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0C101A),
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                              color: AppTheme.amberAccent.withValues(alpha: 0.3),
+                              color: palette.accent.withValues(alpha: 0.35),
                               width: 1.5,
                             ),
                           ),
@@ -221,21 +273,26 @@ class BlindHomeScreen extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Container(
-                                        padding: const EdgeInsets.all(14),
+                                        padding: const EdgeInsets.all(16),
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
-                                          color: Colors.white.withValues(alpha: 0.05),
+                                          color: palette.accent.withValues(alpha: 0.08),
+                                          border: Border.all(color: palette.accent.withValues(alpha: 0.2)),
                                         ),
-                                        child: const Icon(Icons.videocam_outlined, size: 42, color: Colors.white54),
+                                        child: FaIcon(
+                                          FontAwesomeIcons.video,
+                                          size: 36,
+                                          color: palette.accent.withValues(alpha: 0.7),
+                                        ),
                                       ),
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: 12),
                                       Text(
                                         blindProvider.settings.esp32Url.isNotEmpty
                                             ? "Streaming from ESP32-CAM Goggles\n${blindProvider.settings.esp32Url}"
                                             : "Camera Ready • Tap anywhere to scan",
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.7),
+                                          color: Colors.white.withValues(alpha: 0.75),
                                           fontSize: 12,
                                           fontWeight: FontWeight.w500,
                                         ),
@@ -248,22 +305,22 @@ class BlindHomeScreen extends StatelessWidget {
                               Positioned(
                                 top: 12,
                                 left: 12,
-                                child: _buildHudBracket(isTop: true, isLeft: true),
+                                child: _buildHudBracket(palette, isTop: true, isLeft: true),
                               ),
                               Positioned(
                                 top: 12,
                                 right: 12,
-                                child: _buildHudBracket(isTop: true, isLeft: false),
+                                child: _buildHudBracket(palette, isTop: true, isLeft: false),
                               ),
                               Positioned(
-                                bottom: 60,
+                                bottom: 64,
                                 left: 12,
-                                child: _buildHudBracket(isTop: false, isLeft: true),
+                                child: _buildHudBracket(palette, isTop: false, isLeft: true),
                               ),
                               Positioned(
-                                bottom: 60,
+                                bottom: 64,
                                 right: 12,
-                                child: _buildHudBracket(isTop: false, isLeft: false),
+                                child: _buildHudBracket(palette, isTop: false, isLeft: false),
                               ),
 
                               // Overlay instruction pill
@@ -274,27 +331,29 @@ class BlindHomeScreen extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.85),
-                                    borderRadius: BorderRadius.circular(10),
+                                    color: Colors.black.withValues(alpha: 0.88),
+                                    borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: AppTheme.amberAccent.withValues(alpha: 0.6),
+                                      color: palette.accent.withValues(alpha: 0.65),
                                       width: 1.2,
                                     ),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.touch_app_rounded, color: AppTheme.amberAccent, size: 16),
-                                      SizedBox(width: 8),
+                                      FaIcon(FontAwesomeIcons.handPointer, color: palette.accent, size: 14)
+                                          .animate(onPlay: (c) => c.repeat(reverse: true))
+                                          .scale(begin: const Offset(1, 1), end: const Offset(1.2, 1.2)),
+                                      const SizedBox(width: 8),
                                       Flexible(
                                         child: Text(
-                                          "TAP SCREEN ANYWHERE TO ANALYZE",
+                                          "TAP ANYWHERE ON SCREEN TO ANALYZE",
                                           textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            color: AppTheme.amberAccent,
+                                          style: AppTheme.monoStyle(
+                                            color: palette.accent,
                                             fontWeight: FontWeight.w900,
                                             fontSize: 11,
-                                            letterSpacing: 0.5,
+                                            letterSpacing: 0.6,
                                           ),
                                         ),
                                       ),
@@ -307,34 +366,43 @@ class BlindHomeScreen extends StatelessWidget {
                               if (blindProvider.isAnalyzing)
                                 Container(
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.75),
+                                    color: Colors.black.withValues(alpha: 0.82),
                                   ),
-                                  child: const Center(
+                                  child: Center(
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         SizedBox(
-                                          width: 44,
-                                          height: 44,
+                                          width: 50,
+                                          height: 50,
                                           child: CircularProgressIndicator(
-                                            color: AppTheme.amberAccent,
-                                            strokeWidth: 3.5,
+                                            color: palette.accent,
+                                            strokeWidth: 4,
                                           ),
                                         ),
-                                        SizedBox(height: 14),
+                                        const SizedBox(height: 16),
                                         Text(
                                           "Analyzing Scene Ahead...",
-                                          style: TextStyle(
+                                          style: AppTheme.titleStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.w800,
-                                            fontSize: 14,
+                                            fontSize: 15,
                                             letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          "Moondream VLM AI Vision Engine",
+                                          style: TextStyle(
+                                            color: palette.accent,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                )
+                                ),
                             ],
                           ),
                         ),
@@ -348,15 +416,25 @@ class BlindHomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: blindProvider.lastResult?.isHazard == true
-                            ? AppTheme.roseAlertBg
-                            : const Color(0xFF131D2E),
+                            ? palette.alertRedBg
+                            : palette.bgCard,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: blindProvider.lastResult?.isHazard == true
-                              ? AppTheme.roseAlert
-                              : AppTheme.amberAccent,
+                              ? palette.alertRed
+                              : palette.accent,
                           width: 1.8,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (blindProvider.lastResult?.isHazard == true
+                                    ? palette.alertRed
+                                    : palette.accent)
+                                .withValues(alpha: 0.15),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,21 +442,21 @@ class BlindHomeScreen extends StatelessWidget {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(5),
+                                padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: blindProvider.lastResult?.isHazard == true
-                                      ? AppTheme.roseAlert.withValues(alpha: 0.2)
-                                      : AppTheme.amberAccent.withValues(alpha: 0.2),
+                                      ? palette.alertRed.withValues(alpha: 0.2)
+                                      : palette.accent.withValues(alpha: 0.2),
                                 ),
-                                child: Icon(
+                                child: FaIcon(
                                   blindProvider.lastResult?.isHazard == true
-                                      ? Icons.warning_rounded
-                                      : Icons.volume_up_rounded,
+                                      ? FontAwesomeIcons.triangleExclamation
+                                      : FontAwesomeIcons.volumeHigh,
                                   color: blindProvider.lastResult?.isHazard == true
-                                      ? AppTheme.roseAlert
-                                      : AppTheme.amberAccent,
-                                  size: 18,
+                                      ? palette.alertRed
+                                      : palette.accent,
+                                  size: 15,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -387,10 +465,10 @@ class BlindHomeScreen extends StatelessWidget {
                                   blindProvider.lastResult?.isHazard == true
                                       ? "⚠️ HAZARD DETECTED"
                                       : "AUDIO NARRATION",
-                                  style: TextStyle(
+                                  style: AppTheme.monoStyle(
                                     color: blindProvider.lastResult?.isHazard == true
-                                        ? AppTheme.roseAlert
-                                        : AppTheme.amberAccent,
+                                        ? palette.alertRed
+                                        : palette.accent,
                                     fontWeight: FontWeight.w900,
                                     fontSize: 12,
                                     letterSpacing: 0.8,
@@ -401,7 +479,7 @@ class BlindHomeScreen extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           Text(
                             blindProvider.currentStatusMessage,
                             style: const TextStyle(
@@ -422,37 +500,42 @@ class BlindHomeScreen extends StatelessWidget {
                       children: [
                         Expanded(
                           child: SizedBox(
-                            height: 54,
+                            height: 52,
                             child: ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.amberAccent,
-                                foregroundColor: const Color(0xFF0A0E17),
+                                backgroundColor: palette.accent,
+                                foregroundColor: Colors.black,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                 elevation: 3,
                               ),
                               onPressed: () => blindProvider.analyzeAhead(promptType: "navigation"),
-                              icon: const Icon(Icons.remove_red_eye_rounded, size: 24),
+                              icon: const FaIcon(FontAwesomeIcons.eye, size: 20, color: Colors.black),
                               label: const Text(
                                 "DESCRIBE AHEAD",
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 0.5),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
+                                  letterSpacing: 0.5,
+                                  color: Colors.black,
+                                ),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         SizedBox(
-                          height: 54,
+                          height: 52,
                           width: 58,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.roseAlert,
+                              backgroundColor: palette.alertRed,
                               foregroundColor: Colors.white,
                               padding: EdgeInsets.zero,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               elevation: 3,
                             ),
                             onPressed: () => blindProvider.analyzeAhead(promptType: "hazard_check"),
-                            child: const Icon(Icons.stairs_rounded, size: 26),
+                            child: const FaIcon(FontAwesomeIcons.stairs, size: 22, color: Colors.white),
                           ),
                         ),
                       ],
@@ -469,7 +552,7 @@ class BlindHomeScreen extends StatelessWidget {
                               foregroundColor: Colors.white,
                               side: BorderSide(
                                 color: blindProvider.settings.autoNarration
-                                    ? AppTheme.emeraldAccent
+                                    ? palette.successEmerald
                                     : Colors.white24,
                               ),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -478,7 +561,7 @@ class BlindHomeScreen extends StatelessWidget {
                             onPressed: () => blindProvider.toggleAutoNarration(),
                             icon: Icon(
                               blindProvider.settings.autoNarration ? Icons.sync_rounded : Icons.sync_disabled_rounded,
-                              color: blindProvider.settings.autoNarration ? AppTheme.emeraldAccent : Colors.white60,
+                              color: blindProvider.settings.autoNarration ? palette.successEmerald : Colors.white60,
                               size: 16,
                             ),
                             label: Text(
@@ -486,7 +569,7 @@ class BlindHomeScreen extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: blindProvider.settings.autoNarration ? AppTheme.emeraldAccent : Colors.white70,
+                                color: blindProvider.settings.autoNarration ? palette.successEmerald : Colors.white70,
                               ),
                             ),
                           ),
@@ -501,7 +584,7 @@ class BlindHomeScreen extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 8),
                             ),
                             onPressed: () => blindProvider.simulateTestFall(),
-                            icon: const Icon(Icons.play_circle_outline_rounded, size: 16, color: AppTheme.roseAlert),
+                            icon: Icon(Icons.play_circle_outline_rounded, size: 16, color: palette.alertRed),
                             label: const Text(
                               "TEST FALL ALERT",
                               style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
@@ -518,38 +601,46 @@ class BlindHomeScreen extends StatelessWidget {
 
           // EMERGENCY FULLSCREEN COUNTDOWN OVERLAY
           if (blindProvider.isFallCountdownActive)
-            _buildFallCountdownOverlay(context, blindProvider),
+            _buildFallCountdownOverlay(context, blindProvider, palette),
         ],
       ),
     );
   }
 
-  Widget _buildHudBracket({required bool isTop, required bool isLeft}) {
+  Widget _buildHudBracket(AppThemePalette palette, {required bool isTop, required bool isLeft}) {
     return Container(
-      width: 20,
-      height: 20,
+      width: 22,
+      height: 22,
       decoration: BoxDecoration(
         border: Border(
-          top: isTop ? const BorderSide(color: AppTheme.amberAccent, width: 2.5) : BorderSide.none,
-          bottom: !isTop ? const BorderSide(color: AppTheme.amberAccent, width: 2.5) : BorderSide.none,
-          left: isLeft ? const BorderSide(color: AppTheme.amberAccent, width: 2.5) : BorderSide.none,
-          right: !isLeft ? const BorderSide(color: AppTheme.amberAccent, width: 2.5) : BorderSide.none,
+          top: isTop ? BorderSide(color: palette.accent, width: 2.5) : BorderSide.none,
+          bottom: !isTop ? BorderSide(color: palette.accent, width: 2.5) : BorderSide.none,
+          left: isLeft ? BorderSide(color: palette.accent, width: 2.5) : BorderSide.none,
+          right: !isLeft ? BorderSide(color: palette.accent, width: 2.5) : BorderSide.none,
         ),
       ),
     );
   }
 
-  Widget _buildFallCountdownOverlay(BuildContext context, BlindUserProvider provider) {
+  Widget _buildFallCountdownOverlay(
+    BuildContext context,
+    BlindUserProvider provider,
+    AppThemePalette palette,
+  ) {
+    final double percent = (provider.countdownSecondsRemaining / 10.0).clamp(0.0, 1.0);
+
     return Container(
-      color: Colors.red.shade900.withValues(alpha: 0.96),
+      color: const Color(0xF2450505),
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.warning_amber_rounded, size: 72, color: Colors.white),
-              const SizedBox(height: 12),
+              FaIcon(FontAwesomeIcons.triangleExclamation, size: 68, color: palette.alertRed)
+                  .animate(onPlay: (c) => c.repeat(reverse: true))
+                  .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.15, 1.15)),
+              const SizedBox(height: 14),
               const Text(
                 "🚨 FALL DETECTED! 🚨",
                 textAlign: TextAlign.center,
@@ -560,55 +651,72 @@ class BlindHomeScreen extends StatelessWidget {
                   letterSpacing: 1.2,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               const Text(
-                "Are you okay? If you do not cancel, an emergency alert with recent photos and GPS coordinates will be sent to your Caretaker.",
+                "Are you okay? If you do not cancel, an emergency alert with live scene photos and GPS coordinates will be sent to your Caretaker.",
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: Colors.white, height: 1.4),
+                style: TextStyle(fontSize: 14, color: Colors.white70, height: 1.4),
               ),
+              const SizedBox(height: 24),
+
+              // Animated Circular Percent Indicator Countdown
+              CircularPercentIndicator(
+                radius: 70.0,
+                lineWidth: 10.0,
+                animation: false,
+                percent: percent,
+                center: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      "${provider.countdownSecondsRemaining}",
+                      style: AppTheme.monoStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const Text(
+                      "SECONDS",
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white60,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+                circularStrokeCap: CircularStrokeCap.round,
+                progressColor: provider.countdownSecondsRemaining <= 3
+                    ? palette.alertRed
+                    : palette.accent,
+                backgroundColor: Colors.white12,
+              ),
+
               const SizedBox(height: 28),
 
-              // Countdown Number
-              Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.4),
-                  border: Border.all(color: Colors.white, width: 4),
-                ),
-                child: Center(
-                  child: Text(
-                    "${provider.countdownSecondsRemaining}",
-                    style: const TextStyle(
-                      fontSize: 54,
-                      fontWeight: FontWeight.w900,
-                      color: AppTheme.amberAccent,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Giant "I AM OK" button
+              // Giant Tactile "I AM OK" Cancel Button
               SizedBox(
                 width: double.infinity,
                 height: 64,
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: Colors.black,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 6,
+                    elevation: 8,
+                    shadowColor: Colors.black.withValues(alpha: 0.6),
                   ),
                   onPressed: () => provider.cancelFallCountdown(),
-                  child: const Text(
-                    "✋ I AM OK (CANCEL ALERT)",
+                  icon: const FaIcon(FontAwesomeIcons.hand, color: Colors.black, size: 24),
+                  label: const Text(
+                    "I AM OK (CANCEL ALERT)",
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: 17,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.8,
+                      color: Colors.black,
                     ),
                   ),
                 ),

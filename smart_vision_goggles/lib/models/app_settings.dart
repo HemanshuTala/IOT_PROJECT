@@ -13,6 +13,7 @@ class AppSettings {
   bool usePhoneCamera;
   bool useOnDeviceModel; // Runs AI vision locally on mobile device (NO SERVER)
   String googleDriveModelUrl; // Google Drive or direct link to model weights
+  String themeName; // 'tactical_amber', 'neon_cyan', 'emerald_shield', 'amethyst_violet'
 
   AppSettings({
     this.backendUrl = 'https://iot-project-cuo6.onrender.com',
@@ -27,6 +28,7 @@ class AppSettings {
     this.usePhoneCamera = true,
     this.useOnDeviceModel = true,
     this.googleDriveModelUrl = 'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors',
+    this.themeName = 'tactical_amber',
   });
 
   static Future<AppSettings> load() async {
@@ -44,6 +46,7 @@ class AppSettings {
       usePhoneCamera: prefs.getBool('use_phone_camera') ?? true,
       useOnDeviceModel: prefs.getBool('use_on_device_model') ?? true,
       googleDriveModelUrl: prefs.getString('google_drive_model_url') ?? 'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors',
+      themeName: prefs.getString('theme_name') ?? 'tactical_amber',
     );
   }
 
@@ -61,5 +64,6 @@ class AppSettings {
     await prefs.setBool('use_phone_camera', usePhoneCamera);
     await prefs.setBool('use_on_device_model', useOnDeviceModel);
     await prefs.setString('google_drive_model_url', googleDriveModelUrl);
+    await prefs.setString('theme_name', themeName);
   }
 }

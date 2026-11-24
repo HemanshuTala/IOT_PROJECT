@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../providers/caretaker_provider.dart';
 import '../../utils/app_theme.dart';
 
@@ -41,7 +42,7 @@ class _PairChildDialogState extends State<PairChildDialog> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: AppTheme.emeraldAccent,
+            backgroundColor: const Color(0xFF10B981),
             content: Text(
               "✅ Successfully linked with ${child.name}!",
               style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
@@ -61,11 +62,14 @@ class _PairChildDialogState extends State<PairChildDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final themeController = Provider.of<ThemeController>(context);
+    final palette = themeController.palette;
+
     return Dialog(
-      backgroundColor: AppTheme.bgCard,
+      backgroundColor: palette.bgCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: AppTheme.borderSubtle),
+        side: BorderSide(color: palette.borderSubtle),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20),
       child: Padding(
@@ -79,26 +83,26 @@ class _PairChildDialogState extends State<PairChildDialog> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppTheme.cyanAccent.withValues(alpha: 0.15),
+                    color: palette.accent.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.link_rounded, color: AppTheme.cyanAccent, size: 24),
+                  child: FaIcon(FontAwesomeIcons.link, color: palette.accent, size: 18),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         "Link New Ward / Child",
-                        style: TextStyle(
+                        style: AppTheme.titleStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w900,
-                          fontSize: 17,
+                          fontSize: 16,
                         ),
                       ),
-                      SizedBox(height: 2),
-                      Text(
+                      const SizedBox(height: 2),
+                      const Text(
                         "Pair with Goggles via 6-digit code",
                         style: TextStyle(color: Colors.white54, fontSize: 11),
                       ),
@@ -117,17 +121,17 @@ class _PairChildDialogState extends State<PairChildDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A),
+                color: palette.bgSurface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderSubtle),
+                border: Border.all(color: palette.borderSubtle),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.volume_up_rounded, color: AppTheme.amberAccent, size: 22),
-                  SizedBox(width: 10),
-                  Expanded(
+                  FaIcon(FontAwesomeIcons.volumeHigh, color: palette.accent, size: 16),
+                  const SizedBox(width: 10),
+                  const Expanded(
                     child: Text(
-                      "Look at the blind user's phone or listen to the voice guidance to get their 6-digit pairing code.",
+                      "Look at the blind user's phone or listen to their voice guidance to get their 6-digit pairing code.",
                       style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
                     ),
                   ),
@@ -142,7 +146,7 @@ class _PairChildDialogState extends State<PairChildDialog> {
                 padding: const EdgeInsets.all(10),
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: AppTheme.roseAlertBg,
+                  color: palette.alertRedBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -151,10 +155,10 @@ class _PairChildDialogState extends State<PairChildDialog> {
                 ),
               ),
 
-            const Text(
+            Text(
               "ENTER 6-DIGIT PAIRING CODE",
-              style: TextStyle(
-                color: AppTheme.cyanAccent,
+              style: AppTheme.monoStyle(
+                color: palette.accent,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.8,
@@ -167,7 +171,7 @@ class _PairChildDialogState extends State<PairChildDialog> {
               textAlign: TextAlign.center,
               textCapitalization: TextCapitalization.characters,
               maxLength: 6,
-              style: const TextStyle(
+              style: AppTheme.monoStyle(
                 color: Colors.white,
                 fontSize: 26,
                 letterSpacing: 8.0,
@@ -180,7 +184,7 @@ class _PairChildDialogState extends State<PairChildDialog> {
                   color: Colors.white.withValues(alpha: 0.2),
                   letterSpacing: 8.0,
                 ),
-                fillColor: const Color(0xFF0F172A),
+                fillColor: palette.bgSurface,
               ),
             ),
 
@@ -192,7 +196,7 @@ class _PairChildDialogState extends State<PairChildDialog> {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white70,
-                      side: BorderSide(color: AppTheme.borderSubtle),
+                      side: BorderSide(color: palette.borderSubtle),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
@@ -204,8 +208,8 @@ class _PairChildDialogState extends State<PairChildDialog> {
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.cyanAccent,
-                      foregroundColor: const Color(0xFF0A0E17),
+                      backgroundColor: palette.accent,
+                      foregroundColor: Colors.black,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: 3,
@@ -217,9 +221,12 @@ class _PairChildDialogState extends State<PairChildDialog> {
                             height: 18,
                             child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2),
                           )
-                        : const Text(
+                        : Text(
                             "CONNECT NOW",
-                            style: TextStyle(fontWeight: FontWeight.w900),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: Colors.black,
+                            ),
                           ),
                   ),
                 ),

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:percent_indicator/linear_percent_indicator.dart';
 import '../../services/model_download_service.dart';
 import '../../services/tts_service.dart';
 import '../../models/app_settings.dart';
+import '../../utils/app_theme.dart';
 
 class ModelManagerDialog extends StatefulWidget {
   final AppSettings settings;
@@ -81,10 +85,10 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
       _statusError = null;
     });
 
-    _tts.speak("Starting Moondream AI model download from Google Drive.");
+    _tts.speak("Starting Moondream AI model download.");
 
     final success = await _downloadService.downloadModel(
-      driveOrDirectUrl: url,
+      customUrl: url,
       onProgress: (received, total, percent) {
         if (mounted) {
           setState(() {
@@ -127,7 +131,10 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
           style: TextStyle(color: Colors.white70),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("CANCEL", style: TextStyle(color: Colors.white60))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("CANCEL", style: TextStyle(color: Colors.white60)),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () => Navigator.pop(ctx, true),
@@ -147,9 +154,15 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final themeController = Provider.of<ThemeController>(context);
+    final palette = themeController.palette;
+
     return Dialog(
-      backgroundColor: const Color(0xFF1E293B),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: palette.bgCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: palette.borderSubtle),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
         child: SingleChildScrollView(
@@ -161,18 +174,29 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.download_for_offline, color: Color(0xFF38BDF8), size: 26),
-                      SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: palette.accent.withValues(alpha: 0.15),
+                        ),
+                        child: FaIcon(FontAwesomeIcons.download, color: palette.accent, size: 16),
+                      ),
+                      const SizedBox(width: 10),
                       Text(
                         "AI Vision Model Manager",
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                        style: AppTheme.titleStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
                       ),
                     ],
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white54),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white54),
                     onPressed: () => Navigator.pop(context),
                   )
                 ],
@@ -181,24 +205,29 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
 
               // Current Status Card
               if (_isChecking)
-                const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()))
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: CircularProgressIndicator(color: palette.accent),
+                  ),
+                )
               else
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: _isModelReady ? const Color(0xFF064E3B) : const Color(0xFF451A03),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: _isModelReady ? Colors.greenAccent : const Color(0xFFF59E0B),
+                      color: _isModelReady ? palette.successEmerald : palette.accent,
                       width: 1.5,
                     ),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        _isModelReady ? Icons.check_circle : Icons.warning_amber_rounded,
-                        color: _isModelReady ? Colors.greenAccent : const Color(0xFFF59E0B),
-                        size: 32,
+                      FaIcon(
+                        _isModelReady ? FontAwesomeIcons.circleCheck : FontAwesomeIcons.triangleExclamation,
+                        color: _isModelReady ? palette.successEmerald : palette.accent,
+                        size: 26,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -208,7 +237,7 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                             Text(
                               _isModelReady ? "MODEL INSTALLED ON PHONE" : "MODEL NOT INSTALLED",
                               style: TextStyle(
-                                color: _isModelReady ? Colors.greenAccent : const Color(0xFFF59E0B),
+                                color: _isModelReady ? palette.successEmerald : palette.accent,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13,
                               ),
@@ -216,8 +245,8 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                             const SizedBox(height: 3),
                             Text(
                               _isModelReady
-                                  ? "Weights size: ${(_modelSizeMb / 1024).toStringAsFixed(2)} GB • 100% Offline AI Ready"
-                                  : "Paste your Google Drive link below to download weights to phone.",
+                                  ? "Weights: ${(_modelSizeMb / 1024).toStringAsFixed(2)} GB • 100% Offline AI Ready"
+                                  : "Download weights to phone for low-latency offline AI vision.",
                               style: const TextStyle(color: Colors.white70, fontSize: 11),
                             ),
                           ],
@@ -247,8 +276,11 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                       _urlCtrl.text = officialMoondreamUrl;
                       setState(() {});
                     },
-                    icon: const Icon(Icons.auto_awesome, size: 14, color: Color(0xFF38BDF8)),
-                    label: const Text("Use Official Link", style: TextStyle(fontSize: 11, color: Color(0xFF38BDF8))),
+                    icon: FaIcon(FontAwesomeIcons.wandMagicSparkles, size: 12, color: palette.accent),
+                    label: Text(
+                      "Official HF Link",
+                      style: TextStyle(fontSize: 11, color: palette.accent, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
@@ -261,27 +293,27 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                   hintText: "Hugging Face direct URL or Google Drive link...",
                   hintStyle: const TextStyle(color: Colors.white24),
                   filled: true,
-                  fillColor: const Color(0xFF0F172A),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  fillColor: palette.bgSurface,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
               ),
 
               if (_statusError != null) ...[
                 const SizedBox(height: 8),
-                Text(_statusError!, style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
+                Text(_statusError!, style: TextStyle(color: palette.alertRed, fontSize: 11)),
               ],
 
               const SizedBox(height: 16),
 
-              // Download progress section
+              // Download progress section with percent_indicator
               if (_isDownloading) ...[
-                LinearProgressIndicator(
-                  value: _downloadPercent > 0 ? _downloadPercent : null,
-                  backgroundColor: const Color(0xFF0F172A),
-                  color: const Color(0xFF38BDF8),
-                  minHeight: 10,
-                  borderRadius: BorderRadius.circular(5),
+                LinearPercentIndicator(
+                  percent: _downloadPercent.clamp(0.0, 1.0),
+                  backgroundColor: palette.bgSurface,
+                  progressColor: palette.accent,
+                  lineHeight: 12.0,
+                  barRadius: const Radius.circular(6),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -289,7 +321,7 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                   children: [
                     Text(
                       "${(_downloadPercent * 100).toStringAsFixed(1)}% Downloaded",
-                      style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12),
+                      style: TextStyle(color: palette.accent, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                     Text(
                       "${(_receivedBytes / (1024 * 1024)).toStringAsFixed(1)} MB / ${(_totalBytes / (1024 * 1024)).toStringAsFixed(0)} MB",
@@ -299,7 +331,7 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                 ),
                 const SizedBox(height: 14),
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade800),
+                  style: ElevatedButton.styleFrom(backgroundColor: palette.alertRed),
                   onPressed: _cancelDownload,
                   icon: const Icon(Icons.cancel, color: Colors.white),
                   label: const Text("CANCEL DOWNLOAD", style: TextStyle(color: Colors.white)),
@@ -308,25 +340,25 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                 // Action Buttons
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF38BDF8),
+                    backgroundColor: palette.accent,
                     foregroundColor: Colors.black,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: _startDownload,
                   icon: Icon(_isModelReady ? Icons.refresh : Icons.cloud_download, color: Colors.black),
                   label: Text(
                     _isModelReady ? "RE-DOWNLOAD / UPDATE FROM DRIVE" : "DOWNLOAD MODEL FROM DRIVE",
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
                   ),
                 ),
                 if (_isModelReady) ...[
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
-                      side: const BorderSide(color: Colors.redAccent),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      foregroundColor: palette.alertRed,
+                      side: BorderSide(color: palette.alertRed),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _deleteModel,
                     icon: const Icon(Icons.delete_outline, size: 18),

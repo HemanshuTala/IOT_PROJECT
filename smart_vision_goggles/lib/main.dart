@@ -17,14 +17,19 @@ class SmartVisionGogglesApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => ThemeController()),
         ChangeNotifierProvider(create: (_) => BlindUserProvider()),
         ChangeNotifierProvider(create: (_) => CaretakerProvider()),
       ],
-      child: MaterialApp(
-        title: 'ThirdEye Assistive Vision & Caretaker Guard',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        home: const RoleSelectionScreen(),
+      child: Consumer<ThemeController>(
+        builder: (context, themeController, _) {
+          return MaterialApp(
+            title: 'ThirdEye Assistive Vision & Caretaker Guard',
+            debugShowCheckedModeBanner: false,
+            theme: themeController.themeData,
+            home: const RoleSelectionScreen(),
+          );
+        },
       ),
     );
   }

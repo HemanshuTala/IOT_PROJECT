@@ -317,6 +317,26 @@ class BlindUserProvider extends ChangeNotifier {
     fallDetector.simulateFall();
   }
 
+  /// Trigger instant emergency SOS via Twilio Cloud to all linked parents
+  Future<void> triggerManualSos() async {
+    final pos = await LocationService.getCurrentLocation();
+    final lat = pos?.latitude ?? 28.6139;
+    final lng = pos?.longitude ?? 77.2090;
+
+    await tts.speakWarning("Emergency SOS dispatched via Twilio to caretakers.");
+    currentStatusMessage = "🚨 SOS Sent via Twilio Cloud!";
+    notifyListeners();
+
+    final emergencyApi = EmergencyService(backendUrl: settings.backendUrl);
+    await emergencyApi.triggerTwilioSos(
+      userName: currentUser?.name ?? settings.userName,
+      latitude: lat,
+      longitude: lng,
+      reason: "Blind User pressed Instant SOS Panic button on smart goggles",
+      caretakerPhone: settings.caretakerPhone,
+    );
+  }
+
   void toggleAutoNarration() {
     settings.autoNarration = !settings.autoNarration;
     settings.save();

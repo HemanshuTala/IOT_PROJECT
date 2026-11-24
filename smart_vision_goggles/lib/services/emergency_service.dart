@@ -131,4 +131,84 @@ class EmergencyService {
       return false;
     }
   }
+
+  /// Trigger 1-Tap Emergency SOS via Twilio Cloud (Dispatches SMS & Voice Call)
+  Future<bool> triggerTwilioSos({
+    required String userName,
+    required double latitude,
+    required double longitude,
+    String reason = "Emergency SOS button pressed",
+    String? caretakerPhone,
+  }) async {
+    final uri = Uri.parse('$backendUrl/api/emergency/sos');
+    try {
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'user_name': userName,
+          'latitude': latitude,
+          'longitude': longitude,
+          'reason': reason,
+          'caretaker_phone': caretakerPhone,
+        }),
+      );
+      final data = jsonDecode(response.body);
+      return response.statusCode == 201 && data['success'] == true;
+    } catch (e) {
+      print("Twilio SOS error: $e");
+      return false;
+    }
+  }
+
+  /// Send a test Twilio SMS from the app
+  Future<Map<String, dynamic>> sendTwilioTestSms(String toPhone) async {
+    final uri = Uri.parse('$backendUrl/api/emergency/twilio/test-sms');
+    try {
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'to': toPhone}),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
+    }
+  }
+
+  /// Place a test Twilio Voice Call from the app
+  Future<Map<String, dynamic>> makeTwilioTestCall(String toPhone) async {
+    final uri = Uri.parse('$backendUrl/api/emergency/twilio/test-call');
+    try {
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'to': toPhone}),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
+    }
+  }
+
+  /// Update Twilio config (Account SID & Twilio phone number) in backend
+  Future<Map<String, dynamic>> updateTwilioConfig({
+    required String accountSid,
+    required String twilioPhoneNumber,
+  }) async {
+    final uri = Uri.parse('$backendUrl/api/emergency/twilio/config');
+    try {
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'accountSid': accountSid,
+          'twilioPhoneNumber': twilioPhoneNumber,
+        }),
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
+    }
+  }
 }

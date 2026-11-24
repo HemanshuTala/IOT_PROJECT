@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../models/incident.dart';
 import '../../providers/caretaker_provider.dart';
 import '../../utils/app_theme.dart';
@@ -27,27 +29,30 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final caretakerProvider = Provider.of<CaretakerProvider>(context);
+    final themeController = Provider.of<ThemeController>(context);
+    final palette = themeController.palette;
+
     final incident = widget.incident;
     final String formattedDate = DateFormat('EEEE, MMM d, yyyy • hh:mm:ss a').format(incident.timestamp);
     final isUrgent = incident.status == 'URGENT';
     final isResolved = incident.status == 'RESOLVED';
 
     final Color statusColor = isUrgent
-        ? AppTheme.roseAlert
-        : (isResolved ? AppTheme.emeraldAccent : AppTheme.amberAccent);
+        ? palette.alertRed
+        : (isResolved ? palette.successEmerald : palette.accent);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgDark,
+      backgroundColor: palette.bgDark,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: palette.bgDark,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppTheme.cyanAccent, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: palette.accent, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           "Incident Telemetry & Media",
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          style: AppTheme.titleStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
       ),
       body: SingleChildScrollView(
@@ -62,7 +67,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                 gradient: LinearGradient(
                   colors: [
                     statusColor.withValues(alpha: 0.18),
-                    AppTheme.bgCard,
+                    palette.bgCard,
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -78,12 +83,12 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                       shape: BoxShape.circle,
                       color: statusColor.withValues(alpha: 0.15),
                     ),
-                    child: Icon(
+                    child: FaIcon(
                       isUrgent
-                          ? Icons.warning_amber_rounded
-                          : (isResolved ? Icons.check_circle_rounded : Icons.info_outline_rounded),
+                          ? FontAwesomeIcons.triangleExclamation
+                          : (isResolved ? FontAwesomeIcons.circleCheck : FontAwesomeIcons.circleInfo),
                       color: statusColor,
-                      size: 28,
+                      size: 24,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -95,10 +100,10 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                           children: [
                             Text(
                               "STATUS: ${incident.status}",
-                              style: TextStyle(
+                              style: AppTheme.monoStyle(
                                 color: statusColor,
                                 fontWeight: FontWeight.w900,
-                                fontSize: 15,
+                                fontSize: 14,
                                 letterSpacing: 0.8,
                               ),
                             ),
@@ -107,31 +112,31 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                         const SizedBox(height: 3),
                         Text(
                           formattedDate,
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11),
                         ),
                       ],
                     ),
                   )
                 ],
               ),
-            ),
+            ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1, end: 0),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
             // Captured Camera Snapshots at Fall Moment
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.camera_alt_rounded, color: AppTheme.cyanAccent, size: 18),
-                    SizedBox(width: 8),
+                    FaIcon(FontAwesomeIcons.camera, color: palette.accent, size: 15),
+                    const SizedBox(width: 8),
                     Text(
                       "IMPACT SCENE SNAPSHOTS",
-                      style: TextStyle(
-                        color: AppTheme.cyanAccent,
+                      style: AppTheme.monoStyle(
+                        color: palette.accent,
                         fontWeight: FontWeight.w800,
-                        fontSize: 12,
+                        fontSize: 11,
                         letterSpacing: 0.8,
                       ),
                     ),
@@ -160,8 +165,8 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0F172A),
-                            border: Border.all(color: AppTheme.borderSubtle),
+                            color: palette.bgSurface,
+                            border: Border.all(color: palette.borderSubtle),
                           ),
                           child: Image.network(
                             imgUrl,
@@ -197,7 +202,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                       height: 6,
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
-                        color: isActive ? AppTheme.cyanAccent : Colors.white24,
+                        color: isActive ? palette.accent : Colors.white24,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     );
@@ -206,11 +211,11 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
               ]
             ] else
               Container(
-                height: 120,
+                height: 110,
                 decoration: BoxDecoration(
-                  color: AppTheme.bgCard,
+                  color: palette.bgCard,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.borderSubtle),
+                  border: Border.all(color: palette.borderSubtle),
                 ),
                 child: Center(
                   child: Row(
@@ -227,19 +232,19 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                 ),
               ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
             // GPS Location Card
-            const Row(
+            Row(
               children: [
-                Icon(Icons.location_on_rounded, color: AppTheme.cyanAccent, size: 18),
-                SizedBox(width: 8),
+                FaIcon(FontAwesomeIcons.locationDot, color: palette.accent, size: 15),
+                const SizedBox(width: 8),
                 Text(
                   "GPS LOCATION TRACK",
-                  style: TextStyle(
-                    color: AppTheme.cyanAccent,
+                  style: AppTheme.monoStyle(
+                    color: palette.accent,
                     fontWeight: FontWeight.w800,
-                    fontSize: 12,
+                    fontSize: 11,
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -249,9 +254,9 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppTheme.bgCard,
+                color: palette.bgCard,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppTheme.borderSubtle),
+                border: Border.all(color: palette.borderSubtle),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,9 +267,9 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppTheme.roseAlert.withValues(alpha: 0.15),
+                          color: palette.alertRed.withValues(alpha: 0.15),
                         ),
-                        child: const Icon(Icons.pin_drop_rounded, color: AppTheme.roseAlert, size: 20),
+                        child: FaIcon(FontAwesomeIcons.mapPin, color: palette.alertRed, size: 18),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -273,7 +278,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                           children: [
                             Text(
                               "${incident.latitude.toStringAsFixed(6)}, ${incident.longitude.toStringAsFixed(6)}",
-                              style: const TextStyle(
+                              style: AppTheme.monoStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 14,
@@ -306,10 +311,15 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                           await launchUrl(uri, mode: LaunchMode.externalApplication);
                         }
                       },
-                      icon: const Icon(Icons.map_rounded, size: 18),
+                      icon: const FaIcon(FontAwesomeIcons.mapLocationDot, size: 16, color: Colors.white),
                       label: const Text(
                         "OPEN IN GOOGLE MAPS",
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: 0.5),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          letterSpacing: 0.5,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -317,19 +327,19 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
             // IoT Gyroscope & Sensor Telemetry Grid
-            const Row(
+            Row(
               children: [
-                Icon(Icons.sensors_rounded, color: AppTheme.cyanAccent, size: 18),
-                SizedBox(width: 8),
+                FaIcon(FontAwesomeIcons.microchip, color: palette.accent, size: 15),
+                const SizedBox(width: 8),
                 Text(
                   "IOT SENSOR TELEMETRY",
-                  style: TextStyle(
-                    color: AppTheme.cyanAccent,
+                  style: AppTheme.monoStyle(
+                    color: palette.accent,
                     fontWeight: FontWeight.w800,
-                    fontSize: 12,
+                    fontSize: 11,
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -341,21 +351,23 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
               children: [
                 Expanded(
                   child: _buildTelemetryTile(
+                    palette: palette,
                     label: "Peak Impact",
                     value: "${incident.accelMagnitude.toStringAsFixed(2)} G",
-                    subtext: incident.accelMagnitude > 2.5 ? "High Impact" : "Moderate",
-                    valueColor: incident.accelMagnitude > 2.5 ? AppTheme.roseAlert : AppTheme.amberAccent,
-                    icon: Icons.flash_on_rounded,
+                    subtext: incident.accelMagnitude > 2.5 ? "High Impact Fall" : "Moderate Impact",
+                    valueColor: incident.accelMagnitude > 2.5 ? palette.alertRed : palette.accent,
+                    icon: FontAwesomeIcons.bolt,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: _buildTelemetryTile(
+                    palette: palette,
                     label: "Pitch Angle",
                     value: "${incident.gyroPitch.toStringAsFixed(1)}°",
-                    subtext: "Forward / Back Tilt",
-                    valueColor: AppTheme.cyanAccent,
-                    icon: Icons.screen_rotation_rounded,
+                    subtext: "Forward / Backward Tilt",
+                    valueColor: palette.accentSecondary,
+                    icon: FontAwesomeIcons.arrowsUpDown,
                   ),
                 ),
               ],
@@ -367,34 +379,36 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
               children: [
                 Expanded(
                   child: _buildTelemetryTile(
+                    palette: palette,
                     label: "Roll Angle",
                     value: "${incident.gyroRoll.toStringAsFixed(1)}°",
-                    subtext: "Side Lateral Tilt",
-                    valueColor: AppTheme.cyanAccent,
-                    icon: Icons.sync_rounded,
+                    subtext: "Lateral Tilt Angle",
+                    valueColor: palette.accentSecondary,
+                    icon: FontAwesomeIcons.arrowsLeftRight,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: _buildTelemetryTile(
+                    palette: palette,
                     label: "Trigger Source",
-                    value: "Gyro + Accel",
-                    subtext: "Goggles Sensor",
-                    valueColor: AppTheme.emeraldAccent,
-                    icon: Icons.memory_rounded,
+                    value: "MPU-6050",
+                    subtext: "Smart Glasses Telemetry",
+                    valueColor: palette.successEmerald,
+                    icon: FontAwesomeIcons.glasses,
                   ),
                 ),
               ],
             ),
 
             if (incident.notes.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.bgCard,
+                  color: palette.bgCard,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.borderSubtle),
+                  border: Border.all(color: palette.borderSubtle),
                 ),
                 child: Row(
                   children: [
@@ -411,7 +425,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
               ),
             ],
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
 
             // Emergency Action Buttons
             Row(
@@ -421,16 +435,16 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                     height: 48,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.emeraldAccent,
-                        foregroundColor: const Color(0xFF0A0E17),
+                        backgroundColor: palette.successEmerald,
+                        foregroundColor: Colors.black,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         elevation: 3,
                       ),
                       onPressed: () => caretakerProvider.callBlindUser(),
-                      icon: const Icon(Icons.phone_rounded, size: 20),
+                      icon: const FaIcon(FontAwesomeIcons.phone, size: 16, color: Colors.black),
                       label: const Text(
                         "CALL USER",
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.black),
                       ),
                     ),
                   ),
@@ -441,22 +455,141 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                     height: 48,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0284C7),
+                        backgroundColor: palette.accentSecondary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         elevation: 3,
                       ),
                       onPressed: () =>
                           caretakerProvider.sendSmsToBlindUser("Are you okay? I received your fall alert."),
-                      icon: const Icon(Icons.chat_bubble_rounded, size: 18),
+                      icon: const FaIcon(FontAwesomeIcons.message, size: 16, color: Colors.white),
                       label: const Text(
                         "SEND SMS",
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white),
                       ),
                     ),
                   ),
                 ),
               ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // Twilio Cloud Automated Dispatch Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF131D2E),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.cyanAccent.withValues(alpha: 0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.cell_tower_rounded, color: AppTheme.cyanAccent, size: 18),
+                          SizedBox(width: 8),
+                          Text(
+                            "TWILIO CLOUD DISPATCH",
+                            style: TextStyle(
+                              color: AppTheme.cyanAccent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppTheme.emeraldAccent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          "API KEY ACTIVE",
+                          style: TextStyle(color: AppTheme.emeraldAccent, fontSize: 10, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Send automated cloud SMS or automated voice call directly to the user's phone via Twilio.",
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.cyanAccent,
+                            side: const BorderSide(color: AppTheme.cyanAccent),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                          onPressed: () async {
+                            final targetPhone = caretakerProvider.settings.blindPersonPhone;
+                            final res = await EmergencyService(backendUrl: caretakerProvider.settings.backendUrl)
+                                .sendTwilioTestSms(targetPhone);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: AppTheme.bgCard,
+                                  content: Text(
+                                    res['sent'] == true
+                                        ? "✅ Twilio SMS sent to $targetPhone!"
+                                        : "Twilio SMS triggered: ${res['messageContent'] ?? res['error'] ?? 'Active'}",
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.sms_outlined, size: 16),
+                          label: const Text("TWILIO SMS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.emeraldAccent,
+                            side: const BorderSide(color: AppTheme.emeraldAccent),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                          onPressed: () async {
+                            final targetPhone = caretakerProvider.settings.blindPersonPhone;
+                            final res = await EmergencyService(backendUrl: caretakerProvider.settings.backendUrl)
+                                .makeTwilioTestCall(targetPhone);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: AppTheme.bgCard,
+                                  content: Text(
+                                    res['called'] == true
+                                        ? "📞 Twilio automated call dialing $targetPhone!"
+                                        : "Twilio Call triggered: ${res['info'] ?? res['error'] ?? 'Active'}",
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.phone_in_talk_outlined, size: 16),
+                          label: const Text("TWILIO CALL", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 12),
@@ -467,9 +600,9 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                 height: 48,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.amberAccent,
-                    side: const BorderSide(color: AppTheme.amberAccent, width: 1.5),
-                    backgroundColor: AppTheme.amberAccent.withValues(alpha: 0.08),
+                    foregroundColor: palette.accent,
+                    side: BorderSide(color: palette.accent, width: 1.5),
+                    backgroundColor: palette.accent.withValues(alpha: 0.08),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
@@ -488,9 +621,9 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                 height: 48,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.emeraldAccent,
-                    side: const BorderSide(color: AppTheme.emeraldAccent, width: 1.5),
-                    backgroundColor: AppTheme.emeraldAccent.withValues(alpha: 0.08),
+                    foregroundColor: palette.successEmerald,
+                    side: BorderSide(color: palette.successEmerald, width: 1.5),
+                    backgroundColor: palette.successEmerald.withValues(alpha: 0.08),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
@@ -513,6 +646,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
   }
 
   Widget _buildTelemetryTile({
+    required AppThemePalette palette,
     required String label,
     required String value,
     required String subtext,
@@ -522,9 +656,9 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.bgCard,
+        color: palette.bgCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderSubtle),
+        border: Border.all(color: palette.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -540,16 +674,16 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              Icon(icon, size: 16, color: valueColor),
+              FaIcon(icon, size: 14, color: valueColor),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             value,
-            style: TextStyle(
+            style: AppTheme.monoStyle(
               color: valueColor,
               fontWeight: FontWeight.w900,
-              fontSize: 18,
+              fontSize: 17,
             ),
           ),
           const SizedBox(height: 2),

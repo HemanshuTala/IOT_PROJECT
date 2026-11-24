@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../services/auth_service.dart';
 import '../../utils/app_theme.dart';
 
@@ -32,7 +35,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   final _emailCtrl = TextEditingController();
 
   // Child quick login controller
-  final _childNameCtrl = TextEditingController(text: 'Alex (Child)');
+  final _childNameCtrl = TextEditingController(text: 'Alex (Ward)');
   final _childPhoneCtrl = TextEditingController(text: '+919876543210');
 
   @override
@@ -133,28 +136,31 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    final themeController = Provider.of<ThemeController>(context);
+    final palette = themeController.palette;
+
     return Scaffold(
-      backgroundColor: AppTheme.bgDark,
+      backgroundColor: palette.bgDark,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: palette.bgDark,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.close_rounded, color: Colors.white70),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           "Account & Family Pairing",
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          style: AppTheme.titleStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppTheme.cyanAccent,
-          labelColor: AppTheme.cyanAccent,
+          indicatorColor: palette.accent,
+          labelColor: palette.accent,
           unselectedLabelColor: Colors.white54,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
           tabs: const [
-            Tab(icon: Icon(Icons.shield_rounded, size: 20), text: "CARETAKER / PARENT"),
-            Tab(icon: Icon(Icons.remove_red_eye_rounded, size: 20), text: "BLIND USER / CHILD"),
+            Tab(icon: FaIcon(FontAwesomeIcons.shieldHeart, size: 16), text: "CARETAKER / PARENT"),
+            Tab(icon: FaIcon(FontAwesomeIcons.eye, size: 16), text: "BLIND USER / WARD"),
           ],
         ),
       ),
@@ -162,16 +168,16 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         controller: _tabController,
         children: [
           // TAB 1: Caretaker Login / Register
-          _buildCaretakerTab(),
+          _buildCaretakerTab(palette),
 
           // TAB 2: Blind User Quick Setup
-          _buildBlindUserTab(),
+          _buildBlindUserTab(palette),
         ],
       ),
     );
   }
 
-  Widget _buildCaretakerTab() {
+  Widget _buildCaretakerTab(AppThemePalette palette) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(
@@ -182,10 +188,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppTheme.cyanAccent.withValues(alpha: 0.15),
+                  color: palette.accent.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.shield_rounded, color: AppTheme.cyanAccent, size: 26),
+                child: FaIcon(FontAwesomeIcons.shieldHalved, color: palette.accent, size: 22),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -194,7 +200,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                   children: [
                     Text(
                       _isRegisterMode ? "Create Caretaker Account" : "Parent / Caretaker Login",
-                      style: const TextStyle(
+                      style: AppTheme.titleStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w900,
                         fontSize: 18,
@@ -220,14 +226,14 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppTheme.roseAlertBg,
+                color: palette.alertRedBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.roseAlert),
+                border: Border.all(color: palette.alertRed.withValues(alpha: 0.5)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline_rounded, color: AppTheme.roseAlert, size: 20),
-                  const SizedBox(width: 10),
+                  Icon(Icons.error_outline_rounded, color: palette.alertRed, size: 18),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _errorMessage!,
@@ -239,47 +245,79 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
             ),
 
           if (_isRegisterMode) ...[
-            _buildField(label: "Full Name", controller: _nameCtrl, icon: Icons.person_outline_rounded, hint: "e.g. Sarah Miller"),
-            const SizedBox(height: 14),
-            _buildField(label: "Phone Number", controller: _phoneCtrl, icon: Icons.phone_outlined, hint: "+919123456780", keyboardType: TextInputType.phone),
-            const SizedBox(height: 14),
-            _buildField(label: "Email Address (Optional)", controller: _emailCtrl, icon: Icons.email_outlined, hint: "sarah@example.com", keyboardType: TextInputType.emailAddress),
-            const SizedBox(height: 14),
+            _buildTextField(
+              palette: palette,
+              label: "Guardian Full Name",
+              controller: _nameCtrl,
+              icon: Icons.person_rounded,
+              hint: "e.g. John Doe",
+            ),
+            const SizedBox(height: 12),
+            _buildTextField(
+              palette: palette,
+              label: "Guardian Phone Number",
+              controller: _phoneCtrl,
+              icon: Icons.phone_rounded,
+              hint: "+919876543210",
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 12),
+            _buildTextField(
+              palette: palette,
+              label: "Email Address (Optional)",
+              controller: _emailCtrl,
+              icon: Icons.email_rounded,
+              hint: "parent@example.com",
+              keyboardType: TextInputType.emailAddress,
+            ),
+            const SizedBox(height: 12),
           ] else ...[
-            _buildField(label: "Phone Number or Email", controller: _phoneOrEmailCtrl, icon: Icons.account_circle_outlined, hint: "+919123456780 or email"),
-            const SizedBox(height: 14),
+            _buildTextField(
+              palette: palette,
+              label: "Phone or Email",
+              controller: _phoneOrEmailCtrl,
+              icon: Icons.account_circle_rounded,
+              hint: "+919876543210 or email",
+            ),
+            const SizedBox(height: 12),
           ],
 
-          _buildField(label: "Password", controller: _passwordCtrl, icon: Icons.lock_outline_rounded, hint: "••••••••", isPassword: true),
+          _buildTextField(
+            palette: palette,
+            label: "Password",
+            controller: _passwordCtrl,
+            icon: Icons.lock_rounded,
+            hint: "••••••••",
+            obscureText: true,
+          ),
 
           const SizedBox(height: 24),
 
           SizedBox(
-            height: 50,
+            height: 48,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.cyanAccent,
-                foregroundColor: const Color(0xFF0A0E17),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                elevation: 4,
+                backgroundColor: palette.accent,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 3,
               ),
               onPressed: _isLoading ? null : _handleCaretakerAuth,
               child: _isLoading
                   ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2.5),
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2.2),
                     )
                   : Text(
-                      _isRegisterMode ? "CREATE ACCOUNT & PAIR" : "SIGN IN AS CARETAKER",
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 0.5),
+                      _isRegisterMode ? "REGISTER & CONTINUE" : "LOG IN TO DASHBOARD",
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.black),
                     ),
             ),
           ),
 
           const SizedBox(height: 16),
 
-          // Toggle Register / Login
           Center(
             child: TextButton(
               onPressed: () {
@@ -289,41 +327,21 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                 });
               },
               child: Text(
-                _isRegisterMode
-                    ? "Already have an account? Sign In"
-                    : "Don't have an account? Create Caretaker Profile",
-                style: const TextStyle(color: AppTheme.cyanAccent, fontWeight: FontWeight.w700, fontSize: 13),
+                _isRegisterMode ? "Already have an account? Log In" : "Need a new account? Register here",
+                style: TextStyle(
+                  color: palette.accent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          ),
-
-          const SizedBox(height: 16),
-          const Divider(color: Colors.white12),
-          const SizedBox(height: 16),
-
-          // Demo 1-tap quick sign-in for testing
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white70,
-              side: BorderSide(color: AppTheme.borderSubtle),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-            onPressed: () {
-              _phoneOrEmailCtrl.text = '+919123456780';
-              _passwordCtrl.text = '123456';
-              _isRegisterMode = false;
-              _handleCaretakerAuth();
-            },
-            icon: const Icon(Icons.bolt_rounded, color: AppTheme.amberAccent, size: 18),
-            label: const Text("1-TAP DEMO CARETAKER LOGIN", style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildBlindUserTab() {
+  Widget _buildBlindUserTab(AppThemePalette palette) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(
@@ -334,28 +352,28 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppTheme.amberAccent.withValues(alpha: 0.15),
+                  color: palette.accent.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.remove_red_eye_rounded, color: AppTheme.amberAccent, size: 26),
+                child: FaIcon(FontAwesomeIcons.glasses, color: palette.accent, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "Blind User / Child Setup",
-                      style: TextStyle(
+                    Text(
+                      "Blind User Device Profile",
+                      style: AppTheme.titleStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w900,
-                        fontSize: 18,
+                        fontSize: 17,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      "Accessible instant setup for goggles wearers",
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+                    const Text(
+                      "Setup local identity for smart guidance & pairing",
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
                     ),
                   ],
                 ),
@@ -363,44 +381,38 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
 
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.amberAccent.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.amberAccent.withValues(alpha: 0.4)),
+          if (_errorMessage != null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: palette.alertRedBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.alertRed.withValues(alpha: 0.5)),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
             ),
-            child: const Row(
-              children: [
-                Icon(Icons.info_outline_rounded, color: AppTheme.amberAccent, size: 24),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    "Once you enter Blind Mode, a unique 6-digit pairing code will be displayed and spoken aloud for your parent to connect.",
-                    style: TextStyle(color: Colors.white, fontSize: 12, height: 1.4, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ],
-            ),
-          ),
 
-          const SizedBox(height: 20),
-
-          _buildField(
-            label: "Blind User / Child Name",
+          _buildTextField(
+            palette: palette,
+            label: "User Display Name",
             controller: _childNameCtrl,
-            icon: Icons.person_outline_rounded,
+            icon: Icons.person_rounded,
             hint: "e.g. Alex",
           ),
 
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
-          _buildField(
-            label: "Device Phone Number",
+          _buildTextField(
+            palette: palette,
+            label: "Device Phone Number (For Emergency Call & SMS)",
             controller: _childPhoneCtrl,
-            icon: Icons.phone_outlined,
+            icon: Icons.phone_rounded,
             hint: "+919876543210",
             keyboardType: TextInputType.phone,
           ),
@@ -408,20 +420,25 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           const SizedBox(height: 24),
 
           SizedBox(
-            height: 54,
-            child: ElevatedButton.icon(
+            height: 48,
+            child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.amberAccent,
-                foregroundColor: const Color(0xFF0A0E17),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                elevation: 4,
+                backgroundColor: palette.accent,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 3,
               ),
               onPressed: _isLoading ? null : _handleChildQuickLogin,
-              icon: const Icon(Icons.check_circle_rounded, size: 22),
-              label: const Text(
-                "LAUNCH BLIND MODE & GET CODE",
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 0.5),
-              ),
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2.2),
+                    )
+                  : const Text(
+                      "CONTINUE WITH PROFILE",
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.black),
+                    ),
             ),
           ),
         ],
@@ -429,12 +446,13 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _buildField({
+  Widget _buildTextField({
+    required AppThemePalette palette,
     required String label,
     required TextEditingController controller,
     required IconData icon,
     required String hint,
-    bool isPassword = false,
+    bool obscureText = false,
     TextInputType keyboardType = TextInputType.text,
   }) {
     return Column(
@@ -442,18 +460,18 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       children: [
         Text(
           label,
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w700),
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
-          obscureText: isPassword,
+          obscureText: obscureText,
           keyboardType: keyboardType,
-          style: const TextStyle(color: Colors.white, fontSize: 14),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: Icon(icon, color: Colors.white38, size: 20),
-            fillColor: const Color(0xFF0F172A),
+            prefixIcon: Icon(icon, color: Colors.white38, size: 18),
+            fillColor: palette.bgSurface,
           ),
         ),
       ],
