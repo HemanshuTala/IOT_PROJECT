@@ -11,6 +11,7 @@ class AppSettings {
   int autoIntervalSec;
   double fallImpactThreshold; // in G (e.g. 2.8G)
   bool usePhoneCamera;
+  bool useOnDeviceModel; // Runs AI vision locally on mobile device (NO SERVER)
 
   AppSettings({
     this.backendUrl = 'http://10.0.2.2:5000',
@@ -23,6 +24,7 @@ class AppSettings {
     this.autoIntervalSec = 5,
     this.fallImpactThreshold = 2.8,
     this.usePhoneCamera = true,
+    this.useOnDeviceModel = true,
   });
 
   static Future<AppSettings> load() async {
@@ -38,6 +40,7 @@ class AppSettings {
       autoIntervalSec: prefs.getInt('auto_interval_sec') ?? 5,
       fallImpactThreshold: prefs.getDouble('fall_threshold') ?? 2.8,
       usePhoneCamera: prefs.getBool('use_phone_camera') ?? true,
+      useOnDeviceModel: prefs.getBool('use_on_device_model') ?? true,
     );
   }
 
@@ -53,5 +56,6 @@ class AppSettings {
     await prefs.setInt('auto_interval_sec', autoIntervalSec);
     await prefs.setDouble('fall_threshold', fallImpactThreshold);
     await prefs.setBool('use_phone_camera', usePhoneCamera);
+    await prefs.setBool('use_on_device_model', useOnDeviceModel);
   }
 }

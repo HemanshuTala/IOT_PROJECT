@@ -6,6 +6,7 @@ import '../models/app_settings.dart';
 import '../models/vision_result.dart';
 import '../services/tts_service.dart';
 import '../services/moondream_api_service.dart';
+import '../services/on_device_vision_service.dart';
 import '../services/fall_detection_service.dart';
 import '../services/emergency_service.dart';
 import '../services/location_service.dart';
@@ -13,6 +14,7 @@ import '../services/location_service.dart';
 class BlindUserProvider extends ChangeNotifier {
   AppSettings settings = AppSettings();
   final TtsService tts = TtsService();
+  final OnDeviceVisionService onDeviceVision = OnDeviceVisionService();
 
   cam.CameraController? cameraController;
   List<cam.CameraDescription> cameraList = [];
@@ -51,6 +53,7 @@ class BlindUserProvider extends ChangeNotifier {
   Future<void> init() async {
     settings = await AppSettings.load();
     await tts.init();
+    await onDeviceVision.initModel();
     await _initCamera();
 
     fallDetector = FallDetectionService(
@@ -59,7 +62,8 @@ class BlindUserProvider extends ChangeNotifier {
     );
     fallDetector.start();
 
-    await tts.speak("Blind Assistive Vision Activated. Tap anywhere to analyze ahead.");
+    final modelMode = settings.useOnDeviceModel ? "On-Device Offline Vision" : "Connected Vision";
+    await tts.speak("Blind Assistive Vision Activated. $modelMode ready. Tap anywhere to analyze ahead.");
     notifyListeners();
   }
 
@@ -85,7 +89,9 @@ class BlindUserProvider extends ChangeNotifier {
     if (isAnalyzing || isFallCountdownActive) return;
 
     isAnalyzing = true;
-    currentStatusMessage = "Analyzing scene with Moondream AI...";
+    currentStatusMessage = settings.useOnDeviceModel
+        ? "On-Device AI analyzing scene (100% Offline)..."
+        : "Analyzing scene with Moondream AI...";
     notifyListeners();
 
     try {
@@ -103,17 +109,29 @@ class BlindUserProvider extends ChangeNotifier {
       // 3. Fallback dummy frame if neither camera is attached yet
       imageBytes ??= Uint8List.fromList(List.filled(1024, 0));
 
-      final api = MoondreamApiService(backendUrl: settings.backendUrl);
-      final result = await api.analyzeFrame(
-        imageBytes: imageBytes,
-        promptType: promptType,
-        customPrompt: customPrompt,
-      );
+      VisionResult result;
+
+      // Check whether to run 100% ON-DEVICE or via server
+      if (settings.useOnDeviceModel) {
+        // DIRECTLY EMBEDDED IN MOBILE APP - NO SERVER REQUIRED FOR VISION!
+        result = await onDeviceVision.analyzeFrameLocally(
+          imageBytes: imageBytes,
+          promptType: promptType,
+        );
+      } else {
+        // Fallback to Express backend if explicitly configured
+        final api = MoondreamApiService(backendUrl: settings.backendUrl);
+        result = await api.analyzeFrame(
+          imageBytes: imageBytes,
+          promptType: promptType,
+          customPrompt: customPrompt,
+        );
+      }
 
       lastResult = result;
       currentStatusMessage = result.spokenText;
 
-      // Speak narration
+      // Speak narration immediately to the blind user
       if (result.isHazard) {
         await tts.speakWarning(result.spokenText);
       } else {

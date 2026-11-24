@@ -22,6 +22,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
   late TextEditingController _blindPhoneCtrl;
   late TextEditingController _userNameCtrl;
   late bool _usePhoneCamera;
+  late bool _useOnDeviceModel;
   late double _fallThreshold;
 
   @override
@@ -33,6 +34,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
     _blindPhoneCtrl = TextEditingController(text: widget.settings.blindPersonPhone);
     _userNameCtrl = TextEditingController(text: widget.settings.userName);
     _usePhoneCamera = widget.settings.usePhoneCamera;
+    _useOnDeviceModel = widget.settings.useOnDeviceModel;
     _fallThreshold = widget.settings.fallImpactThreshold;
   }
 
@@ -54,7 +56,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
         children: [
           Icon(Icons.settings_input_antenna, color: Color(0xFF38BDF8)),
           SizedBox(width: 8),
-          Text("System & IoT Settings", style: TextStyle(color: Colors.white, fontSize: 18)),
+          Text("AI & IoT Settings", style: TextStyle(color: Colors.white, fontSize: 18)),
         ],
       ),
       content: SingleChildScrollView(
@@ -62,7 +64,54 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Express Backend URL (Node.js + MongoDB)", style: TextStyle(color: Colors.white70, fontSize: 12)),
+            // ON-DEVICE EMBEDDED MODEL TOGGLE
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _useOnDeviceModel ? const Color(0xFF064E3B) : const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _useOnDeviceModel ? Colors.greenAccent : Colors.white24,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          "📱 EMBEDDED ON-DEVICE AI",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: _useOnDeviceModel,
+                        activeThumbColor: Colors.greenAccent,
+                        activeTrackColor: Colors.green.shade900,
+                        onChanged: (v) => setState(() => _useOnDeviceModel = v),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _useOnDeviceModel
+                        ? "✅ Vision model runs 100% on phone CPU/NPU. Zero server needed for vision!"
+                        : "🌐 Vision calls Express / Moondream server.",
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            const Text("Express Backend URL (Caretaker Alerts & MongoDB)",
+                style: TextStyle(color: Colors.white70, fontSize: 12)),
             const SizedBox(height: 4),
             TextField(
               controller: _backendCtrl,
@@ -124,10 +173,10 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text("Use Phone Camera (Fallback)", style: TextStyle(color: Colors.white)),
+                const Text("Use Phone Camera", style: TextStyle(color: Colors.white)),
                 Switch(
                   value: _usePhoneCamera,
-                  activeColor: const Color(0xFF38BDF8),
+                  activeThumbColor: const Color(0xFF38BDF8),
                   onChanged: (v) => setState(() => _usePhoneCamera = v),
                 ),
               ],
@@ -162,6 +211,7 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
             widget.settings.blindPersonPhone = _blindPhoneCtrl.text.trim();
             widget.settings.userName = _userNameCtrl.text.trim();
             widget.settings.usePhoneCamera = _usePhoneCamera;
+            widget.settings.useOnDeviceModel = _useOnDeviceModel;
             widget.settings.fallImpactThreshold = _fallThreshold;
             await widget.settings.save();
             widget.onSaved(widget.settings);

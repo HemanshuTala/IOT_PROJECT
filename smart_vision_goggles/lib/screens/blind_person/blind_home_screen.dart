@@ -75,9 +75,11 @@ class BlindHomeScreen extends StatelessWidget {
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
-                              const Text(
-                                "IoT Gyro Fall Guard: ACTIVE",
-                                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                              Text(
+                                blindProvider.settings.useOnDeviceModel
+                                    ? "AI: ON-DEVICE (100% LOCAL)"
+                                    : "AI: SERVER MODE",
+                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
