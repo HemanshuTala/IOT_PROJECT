@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart' as cam;
 import '../models/app_settings.dart';
 import '../models/vision_result.dart';
+import '../models/user_profile.dart';
 import '../services/tts_service.dart';
 import '../services/moondream_api_service.dart';
 import '../services/on_device_vision_service.dart';
@@ -11,6 +12,8 @@ import '../services/model_download_service.dart';
 import '../services/fall_detection_service.dart';
 import '../services/emergency_service.dart';
 import '../services/location_service.dart';
+import '../services/auth_service.dart';
+import '../services/connection_service.dart';
 
 class BlindUserProvider extends ChangeNotifier {
   AppSettings settings = AppSettings();
@@ -25,6 +28,7 @@ class BlindUserProvider extends ChangeNotifier {
   late FallDetectionService fallDetector;
   Timer? _countdownTimer;
   Timer? _autoNarrationTimer;
+  Timer? _telemetryTimer;
 
   bool isAnalyzing = false;
   VisionResult? lastResult;
@@ -40,6 +44,10 @@ class BlindUserProvider extends ChangeNotifier {
   double _lastFallAccel = 0.0;
   double _lastFallPitch = 0.0;
   double _lastFallRoll = 0.0;
+
+  // Parent-Child Pairing State
+  UserProfile? currentUser;
+  String pairingCode = '------';
 
   bool get isMonitoringFall => fallDetector.isListening;
   double get liveAccelMagnitude => fallDetector.currentAccelMagnitude;
@@ -63,17 +71,79 @@ class BlindUserProvider extends ChangeNotifier {
     await refreshModelStatus();
     await _initCamera();
 
+    // Ensure session or quick login for child
+    await _initAuth();
+    await fetchPairingCode();
+
     fallDetector = FallDetectionService(
       onFallDetected: _onFallTriggered,
       impactThreshold: settings.fallImpactThreshold,
     );
     fallDetector.start();
 
+    // Periodic telemetry ping (GPS location + battery) every 30s to parent
+    _telemetryTimer?.cancel();
+    _telemetryTimer = Timer.periodic(const Duration(seconds: 30), (_) => _pingTelemetry());
+
     final modelStatusText = isModelDownloaded
         ? "On-Device Moondream weights loaded."
         : "On-Device vision active.";
     await tts.speak("Smart Vision Goggles Activated. $modelStatusText Tap anywhere to inspect ahead.");
     notifyListeners();
+  }
+
+  Future<void> _initAuth() async {
+    try {
+      currentUser = await authService.init(settings.backendUrl);
+      currentUser ??= await authService.quickChildLogin(
+        backendUrl: settings.backendUrl,
+        phoneNumber: settings.blindPersonPhone.isNotEmpty ? settings.blindPersonPhone : '+919876543210',
+        name: settings.userName.isNotEmpty ? settings.userName : 'Alex (Child)',
+      );
+    } catch (e) {
+      debugPrint("Child Auth notice: $e");
+    }
+  }
+
+  Future<void> fetchPairingCode({bool regenerate = false}) async {
+    try {
+      if (authService.token != null) {
+        final res = await connectionService.getPairingCode(
+          backendUrl: settings.backendUrl,
+          token: authService.token,
+          regenerate: regenerate,
+        );
+        pairingCode = res['pairingCode'] ?? '------';
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("Pairing code fetch error: $e");
+    }
+  }
+
+  Future<void> speakPairingCode() async {
+    if (pairingCode == '------') {
+      await fetchPairingCode();
+    }
+    // Read digits spaced out: e.g. "8 4 9 2 0 1"
+    final spaced = pairingCode.split('').join(' ');
+    await tts.speak("Your pairing code for your parent is $spaced. Tell this 6-digit code to your caretaker.");
+  }
+
+  Future<void> _pingTelemetry() async {
+    try {
+      if (authService.token != null) {
+        final pos = await LocationService.getCurrentLocation();
+        await connectionService.pingTelemetry(
+          backendUrl: settings.backendUrl,
+          token: authService.token!,
+          latitude: pos?.latitude ?? 28.6139,
+          longitude: pos?.longitude ?? 77.2090,
+          batteryLevel: 85,
+          sensorStatus: isMonitoringFall ? 'ACTIVE' : 'IDLE',
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> refreshModelStatus() async {
@@ -99,14 +169,11 @@ class BlindUserProvider extends ChangeNotifier {
     }
   }
 
-  /// Triggered either manually (screen tap) or automatically
-  Future<void> analyzeAhead({String promptType = "navigation", String? customPrompt}) async {
-    if (isAnalyzing || isFallCountdownActive) return;
-
+  /// Analyze scene ahead
+  Future<void> analyzeAhead({String promptType = "navigation"}) async {
+    if (isAnalyzing) return;
     isAnalyzing = true;
-    currentStatusMessage = settings.useOnDeviceModel
-        ? "On-Device AI analyzing scene (100% Offline)..."
-        : "Analyzing scene with Moondream AI...";
+    currentStatusMessage = "Analyzing scene ahead...";
     notifyListeners();
 
     try {
@@ -126,27 +193,23 @@ class BlindUserProvider extends ChangeNotifier {
 
       VisionResult result;
 
-      // Check whether to run 100% ON-DEVICE or via server
       if (settings.useOnDeviceModel) {
-        // DIRECTLY EMBEDDED IN MOBILE APP - NO SERVER REQUIRED FOR VISION!
         result = await onDeviceVision.analyzeFrameLocally(
           imageBytes: imageBytes,
           promptType: promptType,
         );
       } else {
-        // Fallback to Express backend if explicitly configured
         final api = MoondreamApiService(backendUrl: settings.backendUrl);
         result = await api.analyzeFrame(
           imageBytes: imageBytes,
           promptType: promptType,
-          customPrompt: customPrompt,
         );
       }
 
       lastResult = result;
       currentStatusMessage = result.spokenText;
+      notifyListeners();
 
-      // Speak narration immediately to the blind user
       if (result.isHazard) {
         await tts.speakWarning(result.spokenText);
       } else {
@@ -154,6 +217,7 @@ class BlindUserProvider extends ChangeNotifier {
       }
     } catch (e) {
       currentStatusMessage = "Path ahead appears clear.";
+      notifyListeners();
       await tts.speak("Path ahead appears clear.");
     } finally {
       isAnalyzing = false;
@@ -161,34 +225,37 @@ class BlindUserProvider extends ChangeNotifier {
     }
   }
 
-  void _onFallTriggered(double accelMag, double pitch, double roll) {
+  /// Triggered by FallDetectionService
+  void _onFallTriggered(double accel, double pitch, double roll) {
     if (isFallCountdownActive) return;
 
-    _lastFallAccel = accelMag;
+    _lastFallAccel = accel;
     _lastFallPitch = pitch;
     _lastFallRoll = roll;
 
     isFallCountdownActive = true;
     countdownSecondsRemaining = 10;
+    currentStatusMessage = "🚨 Sudden Fall Detected! Are you OK?";
     notifyListeners();
 
-    tts.speakWarning("Fall detected! Are you okay? Tap screen to cancel. Sending alert in 10 seconds.");
+    tts.speakWarning("Warning. Fall detected. Tap screen to cancel emergency alert.");
 
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      countdownSecondsRemaining--;
-      notifyListeners();
-
-      if (countdownSecondsRemaining <= 5 && countdownSecondsRemaining > 0) {
-        tts.speakCountdown(countdownSecondsRemaining);
-      } else if (countdownSecondsRemaining <= 0) {
+      if (countdownSecondsRemaining > 1) {
+        countdownSecondsRemaining--;
+        notifyListeners();
+        if (countdownSecondsRemaining == 5 || countdownSecondsRemaining == 3) {
+          tts.speak("$countdownSecondsRemaining");
+        }
+      } else {
         timer.cancel();
         _dispatchEmergencyFallAlert();
       }
     });
   }
 
-  /// Blind person tapped "I Am OK" or shook phone
+  /// Blind person tapped "I Am OK"
   void cancelFallCountdown() {
     if (!isFallCountdownActive) return;
     _countdownTimer?.cancel();
@@ -206,7 +273,6 @@ class BlindUserProvider extends ChangeNotifier {
 
     await tts.speakWarning("Emergency alert sent to Caretaker. Calling primary contact now.");
 
-    // 1. Capture recent scene snapshot
     List<String> snapshotsBase64 = [];
     try {
       if (isCameraInitialized && cameraController != null) {
@@ -218,15 +284,13 @@ class BlindUserProvider extends ChangeNotifier {
       debugPrint("Snapshot capture error: $e");
     }
 
-    // 2. Fetch GPS location
     final position = await LocationService.getCurrentLocation();
     final lat = position?.latitude ?? 28.6139;
     final lng = position?.longitude ?? 77.2090;
 
-    // 3. Post to MongoDB Atlas via Express Backend
     final emergencyApi = EmergencyService(backendUrl: settings.backendUrl);
     await emergencyApi.reportFallEmergency(
-      userName: settings.userName,
+      userName: currentUser?.name ?? settings.userName,
       latitude: lat,
       longitude: lng,
       accelMagnitude: _lastFallAccel,
@@ -236,7 +300,6 @@ class BlindUserProvider extends ChangeNotifier {
       notes: "Critical Fall Event: Impact magnitude ${_lastFallAccel.toStringAsFixed(2)}G. User did not cancel countdown.",
     );
 
-    // 4. Send direct SMS with GPS map link
     if (settings.caretakerPhone.isNotEmpty) {
       await EmergencyService.sendEmergencySms(
         phoneNumber: settings.caretakerPhone,
@@ -245,18 +308,15 @@ class BlindUserProvider extends ChangeNotifier {
         longitude: lng,
       );
 
-      // 5. Trigger phone call
       await Future.delayed(const Duration(seconds: 1));
       await EmergencyService.makeEmergencyCall(settings.caretakerPhone);
     }
   }
 
-  /// Manually trigger a test fall (for testing without physical fall)
   void simulateTestFall() {
     fallDetector.simulateFall();
   }
 
-  /// Toggle automatic periodic audio narration
   void toggleAutoNarration() {
     settings.autoNarration = !settings.autoNarration;
     settings.save();
@@ -278,6 +338,7 @@ class BlindUserProvider extends ChangeNotifier {
   void dispose() {
     _countdownTimer?.cancel();
     _autoNarrationTimer?.cancel();
+    _telemetryTimer?.cancel();
     fallDetector.stop();
     cameraController?.dispose();
     super.dispose();

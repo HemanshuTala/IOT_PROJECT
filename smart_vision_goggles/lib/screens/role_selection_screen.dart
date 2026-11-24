@@ -5,7 +5,6 @@ import '../providers/caretaker_provider.dart';
 import 'blind_person/blind_home_screen.dart';
 import 'caretaker/caretaker_dashboard_screen.dart';
 import 'blind_person/iot_settings_dialog.dart';
-import '../utils/app_theme.dart';
 
 class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
@@ -15,250 +14,183 @@ class RoleSelectionScreen extends StatelessWidget {
     final blindProvider = Provider.of<BlindUserProvider>(context);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgDark,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF0F172A),
-              Color(0xFF080D1A),
+      backgroundColor: const Color(0xFF090D16),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Top Bar: Status + Settings
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF131B2E),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFF10B981),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          "SYSTEM READY",
+                          style: TextStyle(
+                            color: Color(0xFF10B981),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF131B2E),
+                      padding: const EdgeInsets.all(8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: const BorderSide(color: Colors.white12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 20),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => IotSettingsDialog(
+                          settings: blindProvider.settings,
+                          onSaved: (s) {
+                            blindProvider.updateSettings(s);
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+
+              const Spacer(flex: 1),
+
+              // Brand Emblem & Title
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFF59E0B), Color(0xFF06B6D4)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF06B6D4).withValues(alpha: 0.35),
+                            blurRadius: 18,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.visibility_rounded, color: Colors.white, size: 30),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      "THIRDEYE AI",
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2.5,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    const Text(
+                      "Smart Assistive Vision & Fall Guardian",
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.white60,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Spacer(flex: 2),
+
+              // Role Card 1: Blind Person Mode
+              _buildRoleCard(
+                accentColor: const Color(0xFFF59E0B),
+                badgeText: "VOICE • HIGH CONTRAST",
+                icon: Icons.remove_red_eye_rounded,
+                title: "Blind Person Mode",
+                subtitle: "Spoken scene guidance, obstacle alerts, and automatic fall emergency protection.",
+                buttonText: "START VISION GUIDANCE",
+                buttonBgColor: const Color(0xFFF59E0B),
+                buttonTextColor: Colors.black,
+                onTap: () {
+                  blindProvider.init();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const BlindHomeScreen()),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 14),
+
+              // Role Card 2: Caretaker Dashboard
+              _buildRoleCard(
+                accentColor: const Color(0xFF38BDF8),
+                badgeText: "GUARDIAN • REAL-TIME",
+                icon: Icons.shield_rounded,
+                title: "Caretaker Dashboard",
+                subtitle: "Live telemetry, accident snapshots, GPS maps, and 1-tap emergency calling.",
+                buttonText: "OPEN GUARDIAN PORTAL",
+                buttonBgColor: const Color(0xFF38BDF8),
+                buttonTextColor: Colors.black,
+                onTap: () {
+                  final caretakerProvider = Provider.of<CaretakerProvider>(context, listen: false);
+                  caretakerProvider.init();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CaretakerDashboardScreen()),
+                  );
+                },
+              ),
+
+              const Spacer(flex: 2),
+
+              // Bottom subtle footer
+              const Center(
+                child: Text(
+                  "Moondream AI • ESP32-CAM • Node.js Express",
+                  style: TextStyle(
+                    color: Colors.white30,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
             ],
-          ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              children: [
-                // Top Bar with branding & settings
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // System Status Chip
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppTheme.bgCard,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppTheme.borderSubtle),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppTheme.emeraldAccent,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppTheme.emeraldAccent,
-                                    blurRadius: 6,
-                                    spreadRadius: 1,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              "SYSTEM READY",
-                              style: TextStyle(
-                                color: AppTheme.emeraldAccent,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Quick Settings Button
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppTheme.bgCard,
-                          padding: const EdgeInsets.all(10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(color: AppTheme.borderSubtle),
-                          ),
-                        ),
-                        icon: const Icon(Icons.settings_outlined, color: Colors.white, size: 20),
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (_) => IotSettingsDialog(
-                              settings: blindProvider.settings,
-                              onSaved: (s) {
-                                blindProvider.updateSettings(s);
-                              },
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Hero Header
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [AppTheme.amberAccent, AppTheme.cyanAccent],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.cyanAccent.withValues(alpha: 0.3),
-                              blurRadius: 20,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.visibility_rounded,
-                            color: Colors.white,
-                            size: 32,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        "THIRDEYE AI",
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2.0,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "Next-Gen Assistive Vision & Fall Guardian",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.white.withValues(alpha: 0.65),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // Role Cards
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Column(
-                    children: [
-                      // Role 1: Blind User
-                      _buildRoleCard(
-                        context: context,
-                        badge: "ACCESSIBILITY • HIGH CONTRAST",
-                        badgeColor: AppTheme.amberAccent,
-                        icon: Icons.remove_red_eye_rounded,
-                        title: "Blind User Assistant",
-                        subtitle: "Smart Vision Goggles & Voice Audio Guide",
-                        features: [
-                          "Moondream Scene Narration",
-                          "Hazard & Obstacle Warning",
-                          "Gyro & Impact Fall Detection",
-                          "10s Voice / Haptic Cancel SOS",
-                        ],
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF2B1F05), Color(0xFF17130A)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderColor: AppTheme.amberAccent.withValues(alpha: 0.7),
-                        glowColor: AppTheme.amberAccent.withValues(alpha: 0.2),
-                        buttonText: "ENTER BLIND USER MODE",
-                        buttonColor: AppTheme.amberAccent,
-                        buttonTextColor: const Color(0xFF0A0E17),
-                        onTap: () {
-                          blindProvider.init();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const BlindHomeScreen()),
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Role 2: Caretaker
-                      _buildRoleCard(
-                        context: context,
-                        badge: "MONITORING • GUARDIAN",
-                        badgeColor: AppTheme.cyanAccent,
-                        icon: Icons.shield_rounded,
-                        title: "Caretaker Guardian",
-                        subtitle: "Real-time Telemetry & Live Emergency Alerts",
-                        features: [
-                          "Instant Push Fall Notifications",
-                          "Impact Scene Camera Snapshots",
-                          "Live GPS Location & Maps",
-                          "1-Tap Emergency Phone & SMS",
-                        ],
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF0C243B), Color(0xFF091426)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderColor: AppTheme.cyanAccent.withValues(alpha: 0.7),
-                        glowColor: AppTheme.cyanAccent.withValues(alpha: 0.2),
-                        buttonText: "ENTER CARETAKER PORTAL",
-                        buttonColor: AppTheme.cyanAccent,
-                        buttonTextColor: const Color(0xFF0A0E17),
-                        onTap: () {
-                          final caretakerProvider = Provider.of<CaretakerProvider>(context, listen: false);
-                          caretakerProvider.init();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const CaretakerDashboardScreen()),
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // Footer Hardware Status
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.hub_rounded, size: 14, color: Colors.white.withValues(alpha: 0.4)),
-                            const SizedBox(width: 6),
-                            Text(
-                              "Moondream AI • ESP32-CAM IoT • Node.js Backend",
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.4),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -266,138 +198,90 @@ class RoleSelectionScreen extends StatelessWidget {
   }
 
   Widget _buildRoleCard({
-    required BuildContext context,
-    required String badge,
-    required Color badgeColor,
+    required Color accentColor,
+    required String badgeText,
     required IconData icon,
     required String title,
     required String subtitle,
-    required List<String> features,
-    required LinearGradient gradient,
-    required Color borderColor,
-    required Color glowColor,
     required String buttonText,
-    required Color buttonColor,
+    required Color buttonBgColor,
     required Color buttonTextColor,
     required VoidCallback onTap,
   }) {
     return Container(
       decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: borderColor, width: 1.5),
+        color: const Color(0xFF131B2E),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accentColor.withValues(alpha: 0.4), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: glowColor,
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: accentColor.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top row: Badge and Icon
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: badgeColor.withValues(alpha: 0.5)),
-                ),
-                child: Text(
-                  badge,
-                  style: TextStyle(
-                    color: badgeColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: accentColor.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: badgeColor, size: 20),
+                child: Icon(icon, color: accentColor, size: 20),
               ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          // Title & Subtitle
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.7),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Feature Grid / Chips
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: features.map((feature) {
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.check_circle_rounded, size: 12, color: badgeColor),
-                    const SizedBox(width: 5),
                     Text(
-                      feature,
+                      badgeText,
                       style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontWeight: FontWeight.w600,
+                        color: accentColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
                       ),
                     ),
                   ],
                 ),
-              );
-            }).toList(),
+              ),
+            ],
           ),
-
-          const SizedBox(height: 16),
-
-          // Primary Button
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.white70,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 44,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: buttonColor,
+                backgroundColor: buttonBgColor,
                 foregroundColor: buttonTextColor,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                elevation: 4,
-                shadowColor: buttonColor.withValues(alpha: 0.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 2,
               ),
               onPressed: onTap,
               child: Row(
@@ -411,8 +295,8 @@ class RoleSelectionScreen extends StatelessWidget {
                       letterSpacing: 0.5,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward_rounded, size: 18),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_forward_rounded, size: 16),
                 ],
               ),
             ),

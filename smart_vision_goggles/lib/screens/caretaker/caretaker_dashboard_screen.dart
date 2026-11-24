@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/caretaker_provider.dart';
 import '../../models/incident.dart';
 import 'incident_detail_screen.dart';
+import 'pair_child_dialog.dart';
 import '../blind_person/iot_settings_dialog.dart';
 import '../../utils/app_theme.dart';
 
@@ -33,6 +34,8 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
       if (_selectedFilter == 'RESOLVED') return i.status == 'RESOLVED' || i.status == 'ACKNOWLEDGED';
       return true;
     }).toList();
+
+    final activeChild = caretakerProvider.activeChild;
 
     return Scaffold(
       backgroundColor: AppTheme.bgDark,
@@ -76,6 +79,24 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: "Link New Child",
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppTheme.cyanAccent.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.person_add_alt_1_rounded, color: AppTheme.cyanAccent, size: 20),
+            ),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (_) => const PairChildDialog(),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: "Refresh Incidents",
             icon: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
@@ -87,6 +108,7 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
             onPressed: () => caretakerProvider.refreshIncidents(),
           ),
           IconButton(
+            tooltip: "Settings",
             icon: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
@@ -112,7 +134,10 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => caretakerProvider.refreshIncidents(),
+        onRefresh: () async {
+          await caretakerProvider.refreshLinkedChildren();
+          await caretakerProvider.refreshIncidents();
+        },
         color: AppTheme.cyanAccent,
         backgroundColor: AppTheme.bgCard,
         child: SingleChildScrollView(
@@ -121,11 +146,16 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // URGENT ALERT BANNER (If active unacknowledged fall detected!)
-              if (caretakerProvider.hasActiveUrgent)
-                _buildUrgentBanner(context, caretakerProvider, caretakerProvider.activeUrgentIncident!),
+              // PARENT-CHILD LINK RIBBON / SELECTOR
+              _buildChildSelectorRibbon(context, caretakerProvider),
 
-              if (caretakerProvider.hasActiveUrgent) const SizedBox(height: 16),
+              const SizedBox(height: 14),
+
+              // URGENT ALERT BANNER (If active unacknowledged fall detected!)
+              if (caretakerProvider.hasActiveUrgent) ...[
+                _buildUrgentBanner(context, caretakerProvider, caretakerProvider.activeUrgentIncident!),
+                const SizedBox(height: 16),
+              ],
 
               // Summary Metrics Row
               Row(
@@ -133,9 +163,10 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
                   Expanded(
                     child: _buildMetricCard(
                       title: "MONITORED USER",
-                      value: caretakerProvider.settings.userName.isNotEmpty
-                          ? caretakerProvider.settings.userName
-                          : "User",
+                      value: activeChild?.name ??
+                          (caretakerProvider.settings.userName.isNotEmpty
+                              ? caretakerProvider.settings.userName
+                              : "User"),
                       subtitle: caretakerProvider.hasActiveUrgent ? "🚨 FALL ALERT" : "● SAFE & ACTIVE",
                       statusColor: caretakerProvider.hasActiveUrgent
                           ? AppTheme.roseAlert
@@ -221,6 +252,131 @@ class _CaretakerDashboardScreenState extends State<CaretakerDashboardScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildChildSelectorRibbon(BuildContext context, CaretakerProvider provider) {
+    if (provider.linkedChildren.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppTheme.cyanAccent.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.cyanAccent.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.link_rounded, color: AppTheme.cyanAccent, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  "No ward paired yet",
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.cyanAccent,
+                foregroundColor: const Color(0xFF0A0E17),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const PairChildDialog(),
+                );
+              },
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text(
+                "PAIR WITH CODE",
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          ...provider.linkedChildren.map((child) {
+            final isSelected = provider.activeChild?.id == child.id;
+            return GestureDetector(
+              onTap: () => provider.switchActiveChild(child.id),
+              child: Container(
+                margin: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppTheme.cyanAccent.withValues(alpha: 0.2) : AppTheme.bgCard,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSelected ? AppTheme.cyanAccent : AppTheme.borderSubtle,
+                    width: isSelected ? 1.5 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: child.isSafe ? AppTheme.emeraldAccent : AppTheme.roseAlert,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      child.name,
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : Colors.white70,
+                        fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          GestureDetector(
+            onTap: () {
+              showDialog(
+                context: context,
+                builder: (_) => const PairChildDialog(),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.bgCard,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppTheme.borderSubtle),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.add_rounded, size: 16, color: AppTheme.cyanAccent),
+                  SizedBox(width: 4),
+                  Text(
+                    "Link Another",
+                    style: TextStyle(color: AppTheme.cyanAccent, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

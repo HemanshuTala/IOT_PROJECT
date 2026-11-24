@@ -2,7 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/app_settings.dart';
 import '../models/incident.dart';
+import '../models/user_profile.dart';
 import '../services/emergency_service.dart';
+import '../services/auth_service.dart';
+import '../services/connection_service.dart';
 
 class CaretakerProvider extends ChangeNotifier {
   AppSettings settings = AppSettings();
@@ -11,15 +14,85 @@ class CaretakerProvider extends ChangeNotifier {
   Incident? activeUrgentIncident;
   Timer? _syncTimer;
 
+  UserProfile? currentUser;
+  List<LinkedUser> linkedChildren = [];
+  LinkedUser? activeChild;
+
   bool get hasActiveUrgent => activeUrgentIncident != null;
 
   Future<void> init() async {
     settings = await AppSettings.load();
+    currentUser = await authService.init(settings.backendUrl);
+
+    await refreshLinkedChildren();
     await refreshIncidents();
 
     // Start background sync every 5 seconds to catch new fall alerts
     _syncTimer?.cancel();
-    _syncTimer = Timer.periodic(const Duration(seconds: 5), (_) => refreshIncidents(silent: true));
+    _syncTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      refreshIncidents(silent: true);
+    });
+  }
+
+  Future<void> refreshLinkedChildren() async {
+    try {
+      if (authService.token != null) {
+        linkedChildren = await connectionService.getMyChildren(
+          backendUrl: settings.backendUrl,
+          token: authService.token!,
+        );
+
+        if (linkedChildren.isNotEmpty) {
+          if (currentUser?.activeChildId != null) {
+            activeChild = linkedChildren.firstWhere(
+              (c) => c.id == currentUser!.activeChildId,
+              orElse: () => linkedChildren.first,
+            );
+          } else {
+            activeChild = linkedChildren.first;
+          }
+        }
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> switchActiveChild(String childId) async {
+    final found = linkedChildren.firstWhere((c) => c.id == childId, orElse: () => linkedChildren.first);
+    activeChild = found;
+    notifyListeners();
+
+    if (authService.token != null) {
+      await connectionService.selectActiveChild(
+        backendUrl: settings.backendUrl,
+        token: authService.token!,
+        childId: childId,
+      );
+    }
+    await refreshIncidents();
+  }
+
+  Future<LinkedUser> pairWithChildCode(String code) async {
+    isLoading = true;
+    notifyListeners();
+    try {
+      if (authService.token == null) {
+        throw Exception('Please log in as a Caretaker first.');
+      }
+      final newChild = await connectionService.pairWithChild(
+        backendUrl: settings.backendUrl,
+        token: authService.token!,
+        pairingCode: code,
+      );
+
+      await refreshLinkedChildren();
+      activeChild = newChild;
+      await refreshIncidents();
+      return newChild;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> refreshIncidents({bool silent = false}) async {
@@ -59,7 +132,7 @@ class CaretakerProvider extends ChangeNotifier {
         activeUrgentIncident = null;
       }
     } catch (e) {
-      print("Caretaker sync error: $e");
+      debugPrint("Caretaker sync notice: $e");
     } finally {
       if (!silent) {
         isLoading = false;
@@ -91,18 +164,24 @@ class CaretakerProvider extends ChangeNotifier {
   }
 
   Future<void> callBlindUser() async {
-    if (settings.blindPersonPhone.isNotEmpty) {
-      await EmergencyService.makeEmergencyCall(settings.blindPersonPhone);
+    final phone = activeChild?.phoneNumber.isNotEmpty == true
+        ? activeChild!.phoneNumber
+        : settings.blindPersonPhone;
+    if (phone.isNotEmpty) {
+      await EmergencyService.makeEmergencyCall(phone);
     }
   }
 
   Future<void> sendSmsToBlindUser(String message) async {
-    if (settings.blindPersonPhone.isNotEmpty) {
+    final phone = activeChild?.phoneNumber.isNotEmpty == true
+        ? activeChild!.phoneNumber
+        : settings.blindPersonPhone;
+    if (phone.isNotEmpty) {
       await EmergencyService.sendEmergencySms(
-        phoneNumber: settings.blindPersonPhone,
-        userName: settings.userName,
-        latitude: activeUrgentIncident?.latitude ?? 28.6139,
-        longitude: activeUrgentIncident?.longitude ?? 77.2090,
+        phoneNumber: phone,
+        userName: activeChild?.name ?? settings.userName,
+        latitude: activeUrgentIncident?.latitude ?? activeChild?.latitude ?? 28.6139,
+        longitude: activeUrgentIncident?.longitude ?? activeChild?.longitude ?? 77.2090,
       );
     }
   }

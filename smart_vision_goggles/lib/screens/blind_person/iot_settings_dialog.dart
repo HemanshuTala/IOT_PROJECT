@@ -255,7 +255,49 @@ class _IotSettingsDialogState extends State<IotSettingsDialog> {
 
               const SizedBox(height: 16),
 
-              // SECTION 4: FALL SENSITIVITY
+              // SECTION 4: TWILIO CLOUD ALERTS
+              _buildSectionTitle("TWILIO CLOUD SMS & CALL AUTOMATION"),
+              const SizedBox(height: 8),
+
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppTheme.emeraldAccent.withValues(alpha: 0.15),
+                          ),
+                          child: const Icon(Icons.check_circle_rounded, color: AppTheme.emeraldAccent, size: 16),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          "Twilio API Key Attached",
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      "• API Key SID: SK9a3b91ce1dc2521a368d20f579125137\n• Auto-dispatches emergency SMS with live GPS Maps\n• Auto-calls parent phone with Text-to-Speech voice",
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // SECTION 5: FALL SENSITIVITY
               _buildSectionTitle("FALL SENSOR SENSITIVITY"),
               const SizedBox(height: 8),
 

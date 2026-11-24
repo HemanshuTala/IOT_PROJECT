@@ -33,10 +33,16 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
   int _totalBytes = 0;
   String? _statusError;
 
+  static const String officialMoondreamUrl =
+      'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors';
+
   @override
   void initState() {
     super.initState();
-    _urlCtrl = TextEditingController(text: widget.settings.googleDriveModelUrl);
+    final initialUrl = widget.settings.googleDriveModelUrl.isNotEmpty
+        ? widget.settings.googleDriveModelUrl
+        : officialMoondreamUrl;
+    _urlCtrl = TextEditingController(text: initialUrl);
     _checkModelStatus();
   }
 
@@ -223,10 +229,28 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
 
               const SizedBox(height: 18),
 
-              // Google Drive URL input
-              const Text(
-                "Google Drive Share Link (moondream1_model.safetensors)",
-                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+              // Download Source URL input & Official Button
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "Model Download URL",
+                    style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      _urlCtrl.text = officialMoondreamUrl;
+                      setState(() {});
+                    },
+                    icon: const Icon(Icons.auto_awesome, size: 14, color: Color(0xFF38BDF8)),
+                    label: const Text("Use Official Link", style: TextStyle(fontSize: 11, color: Color(0xFF38BDF8))),
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               TextField(
@@ -234,7 +258,7 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
                 enabled: !_isDownloading,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: "https://drive.google.com/file/d/...",
+                  hintText: "Hugging Face direct URL or Google Drive link...",
                   hintStyle: const TextStyle(color: Colors.white24),
                   filled: true,
                   fillColor: const Color(0xFF0F172A),

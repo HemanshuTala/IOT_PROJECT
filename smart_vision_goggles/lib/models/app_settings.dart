@@ -26,7 +26,7 @@ class AppSettings {
     this.fallImpactThreshold = 2.8,
     this.usePhoneCamera = true,
     this.useOnDeviceModel = true,
-    this.googleDriveModelUrl = '',
+    this.googleDriveModelUrl = 'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors',
   });
 
   static Future<AppSettings> load() async {
@@ -43,7 +43,7 @@ class AppSettings {
       fallImpactThreshold: prefs.getDouble('fall_threshold') ?? 2.8,
       usePhoneCamera: prefs.getBool('use_phone_camera') ?? true,
       useOnDeviceModel: prefs.getBool('use_on_device_model') ?? true,
-      googleDriveModelUrl: prefs.getString('google_drive_model_url') ?? '',
+      googleDriveModelUrl: prefs.getString('google_drive_model_url') ?? 'https://huggingface.co/vikhyatk/moondream1/resolve/main/model.safetensors',
     );
   }
 
