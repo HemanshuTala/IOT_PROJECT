@@ -60,10 +60,16 @@ function serializeUser(user, linkedUser = null) {
     name: user.name,
     email: user.email,
     role: user.role,
+    phone: user.phone || '',
     pairingCode: user.pairingCode || null,
     linkedUserId: user.linkedUserId ? user.linkedUserId.toString() : null,
     linkedUser: linkedUser
-      ? { id: linkedUser._id.toString(), name: linkedUser.name, email: linkedUser.email }
+      ? {
+          id: linkedUser._id.toString(),
+          name: linkedUser.name,
+          email: linkedUser.email,
+          phone: linkedUser.phone || '',
+        }
       : null,
   };
 }
@@ -75,6 +81,116 @@ function broadcastToParents(userId, payload) {
   for (const ws of parents) {
     if (ws.readyState === 1) {
       ws.send(raw);
+    }
+  }
+}
+
+const lastTwilioSent = new Map();
+
+function normalizePhone(raw) {
+  const cleaned = String(raw || '').replace(/[\s\-()]/g, '');
+  if (!cleaned) return '';
+  if (cleaned.startsWith('+')) return cleaned;
+  if (/^\d{10}$/.test(cleaned)) return `+91${cleaned}`;
+  return `+${cleaned}`;
+}
+
+async function sendTwilioAlert(user, alertMessage, overridePhone = '', location = null, caption = '') {
+  const uid = user._id.toString();
+  const now = Date.now();
+  if (now - (lastTwilioSent.get(uid) || 0) < 3000) return;
+  lastTwilioSent.set(uid, now);
+
+  const sid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const token = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const fromNumber = normalizePhone(process.env.TWILIO_FROM_NUMBER || '');
+  if (!sid || !token || !fromNumber) {
+    console.log('[Twilio] Skipping SMS/Call — set TWILIO_FROM_NUMBER in backend/.env');
+    return;
+  }
+
+  const parents = await User.find({ role: 'parent', linkedUserId: user._id }).lean();
+  const userOwnPhone = normalizePhone(user.phone || '');
+  const targets = new Set();
+  for (const p of parents) {
+    const n = normalizePhone(p.phone);
+    if (n && n !== userOwnPhone) targets.add(n);
+  }
+  // Only fall back to overridePhone / env if no linked parent phone was found
+  if (targets.size === 0) {
+    const ov = normalizePhone(overridePhone);
+    if (ov && ov !== userOwnPhone) targets.add(ov);
+    const envTo = normalizePhone(process.env.TWILIO_TO_NUMBER || '');
+    if (envTo && envTo !== userOwnPhone) targets.add(envTo);
+  }
+
+  if (targets.size === 0) {
+    console.log('[Twilio] No parent/emergency phone number configured.');
+    return;
+  }
+
+  const auth = Buffer.from(`${sid}:${token}`).toString('base64');
+  const locLine =
+    location && location.mapsUrl
+      ? `\nLocation: ${location.mapsUrl}`
+      : '';
+  const sceneLine = caption && caption.trim() ? `\nScene: ${caption.trim()}` : '';
+  const smsBody = `[Vision Assist] ${user.name}: ${alertMessage}${sceneLine}${locLine}`;
+
+  const safeText = `${user.name} triggered an emergency alert. ${alertMessage}`
+    .replace(/[<>&"]/g, ' ');
+  const safeScene = caption && caption.trim()
+    ? ` Last camera view: ${caption.trim().replace(/[<>&"]/g, ' ')}.`
+    : '';
+  const locSpeech =
+    location && location.lat != null && location.lng != null
+      ? ` Location latitude ${Number(location.lat).toFixed(4)}, longitude ${Number(location.lng).toFixed(4)}.`
+      : ' Location unavailable.';
+  const voiceUrl = `https://twimlets.com/message?${new URLSearchParams({
+    'Message[0]': `${safeText}.${safeScene}${locSpeech} Open the Vision Assist Parent app for the Google Maps link and last 4 camera photos.`,
+  }).toString()}`;
+
+  for (const to of targets) {
+    try {
+      let smsRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ From: fromNumber, To: to, Body: smsBody }).toString(),
+      });
+      let smsText = await smsRes.text();
+      if (smsRes.status === 400 && smsText.includes('572006')) {
+        // Twilio Trial only allows predefined template names
+        smsRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${auth}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({ From: fromNumber, To: to, Body: 'sms_appointment_reminders' }).toString(),
+        });
+        smsText = await smsRes.text();
+      }
+      console.log(`[Twilio SMS -> ${to}] ${smsRes.status}: ${smsText.slice(0, 140)}`);
+    } catch (err) {
+      console.error(`[Twilio SMS -> ${to}] Error:`, err.message);
+    }
+
+    try {
+      const callRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ From: fromNumber, To: to, Url: voiceUrl }).toString(),
+      });
+      const callText = await callRes.text();
+      console.log(`[Twilio CALL -> ${to}] ${callRes.status}: ${callText.slice(0, 140)}`);
+    } catch (err) {
+      console.error(`[Twilio CALL -> ${to}] Error:`, err.message);
     }
   }
 }
@@ -111,7 +227,7 @@ app.get('/health', (req, res) => {
 // Register User or Parent
 app.post('/api/auth/register', async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, phone } = req.body;
     if (!name || !email || !password || !['user', 'parent'].includes(role)) {
       return res.status(400).json({ error: 'Name, email, password, and role (user/parent) are required.' });
     }
@@ -135,6 +251,7 @@ app.post('/api/auth/register', async (req, res) => {
       email: email.toLowerCase().trim(),
       passwordHash,
       role,
+      phone: (phone || '').trim(),
       ...(pairingCode ? { pairingCode } : {}),
     });
 
@@ -148,7 +265,7 @@ app.post('/api/auth/register', async (req, res) => {
 // Login User or Parent
 app.post('/api/auth/login', async (req, res) => {
   try {
-    const { email, password, role } = req.body;
+    const { email, password, role, phone } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
@@ -164,6 +281,11 @@ app.post('/api/auth/login', async (req, res) => {
     const ok = await bcrypt.compare(password, user.passwordHash);
     if (!ok) {
       return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    if (phone && phone.trim()) {
+      user.phone = phone.trim();
+      await user.save();
     }
 
     let linkedUser = null;
@@ -220,6 +342,53 @@ app.post('/api/parent/link', authMiddleware, async (req, res) => {
   }
 });
 
+// User App sends reliable HTTP alert (SOS or Fall) to Parent + MongoDB
+app.post('/api/user/alert', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'user') {
+      return res.status(403).json({ error: 'Only user accounts can send alerts.' });
+    }
+    const { alertMessage, caption, sensor, imageBase64, recentImages, location, emergencyPhone } = req.body;
+    if (!alertMessage) {
+      return res.status(400).json({ error: 'alertMessage is required.' });
+    }
+
+    const frames5 = Array.isArray(recentImages) ? recentImages.slice(-5) : [];
+    const userId = req.user._id.toString();
+    const prev = liveStates.get(userId) || {};
+    const updated = {
+      ...prev,
+      sensor: sensor || prev.sensor || null,
+      caption: caption || prev.caption || '',
+      imageBase64: imageBase64 || prev.imageBase64 || null,
+      recentImages: frames5.length > 0 ? frames5 : (prev.recentImages || []),
+      location: location || prev.location || null,
+      timestamp: new Date().toISOString(),
+    };
+    liveStates.set(userId, updated);
+
+    const savedAlert = await Alert.create({
+      userId: req.user._id,
+      message: alertMessage,
+      caption: updated.caption || '',
+      location: location || undefined,
+      recentImages: frames5,
+    });
+
+    broadcastToParents(userId, {
+      type: 'alert',
+      ...updated,
+      alertMessage,
+    });
+
+    sendTwilioAlert(req.user, alertMessage, emergencyPhone || '', location || null, updated.caption || '').catch(() => {});
+
+    res.status(201).json({ ok: true, alert: savedAlert });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Parent fetches latest state + alert history
 app.get('/api/parent/status', authMiddleware, async (req, res) => {
   try {
@@ -243,14 +412,100 @@ app.get('/api/parent/status', authMiddleware, async (req, res) => {
   }
 });
 
-// User App sends image to vikhyatk/moondream1 via Backend
+// ── Gradio Space helpers ───────────────────────────────────────────────────
+const MOONDREAM_SPACE = 'https://vikhyatk-moondream1.hf.space';
+
+async function callMoondreamGradio(imageBuffer, prompt) {
+  const crypto = require('crypto');
+  const sessionHash = crypto.randomBytes(8).toString('hex');
+
+  // 1. Upload image
+  const { FormData, Blob } = await import('node-fetch').then(() => globalThis).catch(() => {
+    // node 18+ has FormData built-in
+    return globalThis;
+  });
+
+  // Build multipart using raw boundary (works in Node 18+)
+  const boundary = '----FormBoundary' + crypto.randomBytes(8).toString('hex');
+  const filename = 'frame.jpg';
+  const pre = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${filename}"\r\nContent-Type: image/jpeg\r\n\r\n`
+  );
+  const post = Buffer.from(`\r\n--${boundary}--\r\n`);
+  const body = Buffer.concat([pre, imageBuffer, post]);
+
+  const uploadRes = await fetch(`${MOONDREAM_SPACE}/upload`, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+    body,
+  });
+  if (!uploadRes.ok) {
+    const t = await uploadRes.text();
+    throw new Error(`Upload failed ${uploadRes.status}: ${t.slice(0, 200)}`);
+  }
+  const uploadedPaths = await uploadRes.json(); // e.g. ["/tmp/gradio/.../frame.jpg"]
+  const uploadedPath = Array.isArray(uploadedPaths) ? uploadedPaths[0] : uploadedPaths;
+
+  // 2. Queue join
+  const joinRes = await fetch(`${MOONDREAM_SPACE}/queue/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      data: [{ path: uploadedPath, meta: { _type: 'gradio.FileData' } }, prompt],
+      fn_index: 0,
+      session_hash: sessionHash,
+    }),
+  });
+  if (!joinRes.ok) {
+    const t = await joinRes.text();
+    throw new Error(`Queue join failed ${joinRes.status}: ${t.slice(0, 200)}`);
+  }
+
+  // 3. Poll SSE stream for result
+  return new Promise(async (resolve, reject) => {
+    const sseRes = await fetch(
+      `${MOONDREAM_SPACE}/queue/data?session_hash=${sessionHash}`,
+      { headers: { Accept: 'text/event-stream' } }
+    );
+    if (!sseRes.ok) {
+      return reject(new Error(`SSE stream failed ${sseRes.status}`));
+    }
+
+    let buffer = '';
+    const timeout = setTimeout(() => reject(new Error('Moondream timeout after 60s')), 60000);
+
+    for await (const chunk of sseRes.body) {
+      buffer += Buffer.from(chunk).toString('utf8');
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // keep incomplete line
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        try {
+          const evt = JSON.parse(line.slice(5).trim());
+          if (evt.msg === 'process_completed') {
+            clearTimeout(timeout);
+            const output = evt.output?.data?.[0];
+            if (typeof output === 'string') return resolve(output.trim());
+            return resolve(JSON.stringify(output));
+          }
+          if (evt.msg === 'queue_full') {
+            clearTimeout(timeout);
+            return reject(new Error('Moondream queue is full — retry in a moment'));
+          }
+        } catch (_) {}
+      }
+    }
+    clearTimeout(timeout);
+    reject(new Error('SSE stream ended without result'));
+  });
+}
+
+// User App sends image to vikhyatk/moondream1 via Backend (Gradio Space)
 app.post('/api/vision/describe', authMiddleware, async (req, res) => {
   try {
     const {
       imageBase64,
-      prompt = 'Describe what is ahead for a person walking, including doors, stairs, vehicles, or people.',
-      hfUrl,
-      hfToken,
+      prompt = 'Describe what is in this image in one short sentence.',
     } = req.body;
 
     if (!imageBase64) {
@@ -258,54 +513,13 @@ app.post('/api/vision/describe', authMiddleware, async (req, res) => {
     }
 
     const imageBuffer = Buffer.from(imageBase64, 'base64');
-    const customSpace = (hfUrl || process.env.MOONDREAM_SPACE_URL || '').trim();
-    const apiUrl = customSpace || process.env.HF_API_URL || 'https://router.huggingface.co/hf-inference/models/vikhyatk/moondream1';
-    const token = (hfToken || process.env.HF_TOKEN || '').trim();
 
-    const headers = {};
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-
-    let response;
-    if (customSpace && !apiUrl.includes('huggingface.co/hf-inference') && !apiUrl.includes('api-inference.huggingface.co')) {
-      // Custom Colab/HF Space JSON endpoint (e.g. FastAPI or Gradio)
-      headers['Content-Type'] = 'application/json';
-      response = await fetch(apiUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          image: imageBase64,
-          prompt,
-          data: [`data:image/jpeg;base64,${imageBase64}`, prompt],
-        }),
-      });
-    } else {
-      // Hugging Face Inference API for vikhyatk/moondream1
-      headers['Content-Type'] = 'image/jpeg';
-      response = await fetch(apiUrl, {
-        method: 'POST',
-        headers,
-        body: imageBuffer,
-      });
-    }
-
-    if (response.status === 503) {
-      return res.status(503).json({
-        error: 'Moondream1 model is warming up on Hugging Face. Please retry in a few seconds.',
-      });
-    }
-
-    const rawText = await response.text();
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: `Hugging Face error (${response.status}): ${rawText.slice(0, 200)}`,
-      });
-    }
-
-    let parsedText = rawText;
+    let parsedText;
     try {
-      const json = JSON.parse(rawText);
-      parsedText = extractTextFromHf(json) || rawText;
-    } catch (_) {}
+      parsedText = await callMoondreamGradio(imageBuffer, prompt);
+    } catch (modelErr) {
+      return res.status(503).json({ error: `Moondream error: ${modelErr.message}` });
+    }
 
     const userId = req.user._id.toString();
     const prev = liveStates.get(userId) || {};
@@ -347,11 +561,14 @@ wss.on('connection', async (ws, req) => {
         try {
           const msg = JSON.parse(raw.toString());
           const prev = liveStates.get(userId) || {};
+          const frames5 = Array.isArray(msg.recentImages) ? msg.recentImages.slice(-5) : [];
           const updated = {
             ...prev,
             sensor: msg.sensor || prev.sensor || null,
             caption: msg.caption || prev.caption || '',
             imageBase64: msg.imageBase64 || prev.imageBase64 || null,
+            recentImages: frames5.length > 0 ? frames5 : (prev.recentImages || []),
+            location: msg.location || prev.location || null,
             timestamp: msg.timestamp || new Date().toISOString(),
           };
           liveStates.set(userId, updated);
@@ -361,7 +578,10 @@ wss.on('connection', async (ws, req) => {
               userId: user._id,
               message: msg.alertMessage,
               caption: updated.caption || '',
+              location: msg.location || undefined,
+              recentImages: frames5,
             });
+            sendTwilioAlert(user, msg.alertMessage, msg.emergencyPhone || '', msg.location || null, updated.caption || '').catch(() => {});
           }
 
           broadcastToParents(userId, {

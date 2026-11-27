@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/app_settings.dart';
@@ -20,12 +21,45 @@ class HuggingFaceService {
 
   HuggingFaceService({http.Client? client}) : _client = client ?? http.Client();
 
+  static const _defaultPrompt =
+      'Describe what is in this image in one short sentence.';
+
   Future<HuggingFaceResult> analyzeImage({
     required Uint8List imageBytes,
     required AppSettings settings,
     String? authToken,
   }) async {
+    if (imageBytes.length < 500 ||
+        imageBytes[0] != 0xFF ||
+        imageBytes[1] != 0xD8) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Incomplete camera frame received, waiting for next frame.',
+      );
+    }
+
     try {
+      if (settings.hfMode == HfEndpointMode.moondreamSpace) {
+        try {
+          return await _callGradioMoondreamSpace(
+            imageBytes: imageBytes,
+            spaceUrl: settings.hfUrl,
+            hfToken: settings.hfToken,
+          );
+        } catch (e) {
+          // If phone has no internet (e.g. on ESP32-CAM Wi-Fi), fall back to USB-tunneled backend
+          if (e.toString().contains('SocketException') ||
+              e.toString().contains('Failed host lookup')) {
+            return await _callBackendMoondream(
+              imageBytes: imageBytes,
+              settings: settings,
+              authToken: authToken,
+            );
+          }
+          rethrow;
+        }
+      }
+
       if (settings.hfMode == HfEndpointMode.backendMoondream) {
         return await _callBackendMoondream(
           imageBytes: imageBytes,
@@ -62,8 +96,7 @@ class HuggingFaceService {
               headers: headers,
               body: jsonEncode({
                 'image': b64,
-                'prompt':
-                    'Describe what is ahead for a person walking, including doors, stairs, vehicles, or people.',
+                'prompt': _defaultPrompt,
                 'data': ['data:image/jpeg;base64,$b64'],
               }),
             )
@@ -75,7 +108,7 @@ class HuggingFaceService {
           success: false,
           isModelLoading: true,
           text:
-              'Moondream1 is warming up on Hugging Face. Try again in a few seconds.',
+              'Model is warming up on Hugging Face. Try again in a few seconds.',
         );
       }
 
@@ -104,6 +137,127 @@ class HuggingFaceService {
     }
   }
 
+  /// Calls the live Hugging Face Gradio Space (https://vikhyatk-moondream1.hf.space)
+  /// directly from Flutter: /upload -> /queue/join -> /queue/data SSE stream.
+  Future<HuggingFaceResult> _callGradioMoondreamSpace({
+    required Uint8List imageBytes,
+    required String spaceUrl,
+    required String hfToken,
+  }) async {
+    final base = spaceUrl.trim().replaceAll(RegExp(r'/$'), '');
+    final headers = <String, String>{};
+    if (hfToken.trim().isNotEmpty) {
+      headers['Authorization'] = 'Bearer ${hfToken.trim()}';
+    }
+
+    // 1. Upload image frame to Gradio Space
+    final uploadReq =
+        http.MultipartRequest('POST', Uri.parse('$base/upload'));
+    uploadReq.headers.addAll(headers);
+    uploadReq.files.add(
+      http.MultipartFile.fromBytes(
+        'files',
+        imageBytes,
+        filename: 'frame.jpg',
+      ),
+    );
+    final uploadStream =
+        await _client.send(uploadReq).timeout(const Duration(seconds: 20));
+    final uploadRes = await http.Response.fromStream(uploadStream);
+    if (uploadRes.statusCode < 200 || uploadRes.statusCode >= 300) {
+      return HuggingFaceResult(
+        success: false,
+        text: 'Upload failed (${uploadRes.statusCode}): ${_truncate(uploadRes.body)}',
+      );
+    }
+
+    final uploadedList = jsonDecode(uploadRes.body) as List;
+    if (uploadedList.isEmpty) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Space upload returned no file path.',
+      );
+    }
+    final uploadedPath = uploadedList.first.toString();
+
+    // 2. Join Gradio queue for /answer_question (fn_index: 0)
+    final sessionHash =
+        'va_${Random().nextInt(999999).toString().padLeft(6, '0')}';
+    final joinRes = await _client
+        .post(
+          Uri.parse('$base/queue/join'),
+          headers: {...headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'data': [
+              {
+                'path': uploadedPath,
+                'meta': {'_type': 'gradio.FileData'},
+              },
+              _defaultPrompt,
+            ],
+            'event_data': null,
+            'fn_index': 0,
+            'trigger_id': 1,
+            'session_hash': sessionHash,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+
+    if (joinRes.statusCode < 200 || joinRes.statusCode >= 300) {
+      return HuggingFaceResult(
+        success: false,
+        text: 'Queue join failed (${joinRes.statusCode}): ${_truncate(joinRes.body)}',
+      );
+    }
+
+    // 3. Read SSE stream from /queue/data until process_completed
+    final sseReq = http.Request(
+      'GET',
+      Uri.parse('$base/queue/data?session_hash=$sessionHash'),
+    );
+    sseReq.headers.addAll(headers);
+    final sseStream =
+        await _client.send(sseReq).timeout(const Duration(seconds: 45));
+
+    String latestText = '';
+    await for (final chunk
+        in sseStream.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (!chunk.startsWith('data:')) continue;
+      final jsonStr = chunk.substring(5).trim();
+      if (jsonStr.isEmpty) continue;
+      try {
+        final msg = jsonDecode(jsonStr) as Map<String, dynamic>;
+        final msgType = msg['msg'] as String?;
+        final output = msg['output'] as Map<String, dynamic>?;
+        final dataList = output?['data'] as List?;
+        if (dataList != null && dataList.isNotEmpty) {
+          final candidate = dataList.first?.toString().trim() ?? '';
+          if (candidate.isNotEmpty && candidate != 'Encoding image...') {
+            latestText = candidate;
+          }
+        }
+        if (msgType == 'process_completed') {
+          if (msg['success'] == false) {
+            final err = output?['error']?.toString().trim();
+            if (err != null && err.isNotEmpty) {
+              return HuggingFaceResult(success: false, text: 'Model busy: $err');
+            }
+          }
+          break;
+        }
+      } catch (_) {}
+    }
+
+    if (latestText.isEmpty) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Moondream1 Space returned no description.',
+      );
+    }
+
+    return HuggingFaceResult(success: true, text: latestText);
+  }
+
   Future<HuggingFaceResult> _callBackendMoondream({
     required Uint8List imageBytes,
     required AppSettings settings,
@@ -123,8 +277,7 @@ class HuggingFaceService {
           headers: headers,
           body: jsonEncode({
             'imageBase64': base64Encode(imageBytes),
-            'prompt':
-                'Describe what is ahead for a person walking, including doors, stairs, vehicles, or people.',
+            'prompt': _defaultPrompt,
             if (settings.hfUrl.trim().isNotEmpty) 'hfUrl': settings.hfUrl.trim(),
             if (settings.hfToken.trim().isNotEmpty)
               'hfToken': settings.hfToken.trim(),

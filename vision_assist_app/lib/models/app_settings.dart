@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum HfEndpointMode {
-  backendMoondream,
+  moondreamSpace,
   inferenceApi,
   customSpaceJson,
+  backendMoondream,
 }
 
 class AppSettings {
@@ -17,18 +18,19 @@ class AppSettings {
   final int autoDescribeIntervalSec;
   final bool speakAutomatically;
   final double speechRate;
+  final String emergencyPhone;
 
   const AppSettings({
     this.backendUrl = 'http://localhost:5000',
     this.esp32WsUrl = 'ws://192.168.4.1:81',
-    this.hfUrl =
-        'https://router.huggingface.co/hf-inference/models/vikhyatk/moondream1',
+    this.hfUrl = 'https://vikhyatk-moondream1.hf.space',
     this.hfToken = '',
-    this.hfMode = HfEndpointMode.backendMoondream,
-    this.autoDescribe = false,
+    this.hfMode = HfEndpointMode.moondreamSpace,
+    this.autoDescribe = true,
     this.autoDescribeIntervalSec = 5,
     this.speakAutomatically = true,
     this.speechRate = 0.5,
+    this.emergencyPhone = '',
   });
 
   AppSettings copyWith({
@@ -41,6 +43,7 @@ class AppSettings {
     int? autoDescribeIntervalSec,
     bool? speakAutomatically,
     double? speechRate,
+    String? emergencyPhone,
   }) {
     return AppSettings(
       backendUrl: backendUrl ?? this.backendUrl,
@@ -53,6 +56,7 @@ class AppSettings {
           autoDescribeIntervalSec ?? this.autoDescribeIntervalSec,
       speakAutomatically: speakAutomatically ?? this.speakAutomatically,
       speechRate: speechRate ?? this.speechRate,
+      emergencyPhone: emergencyPhone ?? this.emergencyPhone,
     );
   }
 
@@ -66,26 +70,29 @@ class AppSettings {
         'autoDescribeIntervalSec': autoDescribeIntervalSec,
         'speakAutomatically': speakAutomatically,
         'speechRate': speechRate,
+        'emergencyPhone': emergencyPhone,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
-    final modeIdx = (json['hfMode'] as int?) ?? 0;
+    final modeIdx =
+        (json['hfMode'] as int?) ?? HfEndpointMode.moondreamSpace.index;
     return AppSettings(
       backendUrl: (json['backendUrl'] as String?) ?? 'http://localhost:5000',
       esp32WsUrl: (json['esp32WsUrl'] as String?) ?? 'ws://192.168.4.1:81',
-      hfUrl: (json['hfUrl'] as String?) ??
-          'https://router.huggingface.co/hf-inference/models/vikhyatk/moondream1',
+      hfUrl:
+          (json['hfUrl'] as String?) ?? 'https://vikhyatk-moondream1.hf.space',
       hfToken: (json['hfToken'] as String?) ?? '',
       hfMode: HfEndpointMode
           .values[modeIdx.clamp(0, HfEndpointMode.values.length - 1)],
-      autoDescribe: (json['autoDescribe'] as bool?) ?? false,
+      autoDescribe: (json['autoDescribe'] as bool?) ?? true,
       autoDescribeIntervalSec: (json['autoDescribeIntervalSec'] as int?) ?? 5,
       speakAutomatically: (json['speakAutomatically'] as bool?) ?? true,
       speechRate: ((json['speechRate'] as num?) ?? 0.5).toDouble(),
+      emergencyPhone: (json['emergencyPhone'] as String?) ?? '',
     );
   }
 
-  static const _prefsKey = 'vision_assist_unified_settings_v1';
+  static const _prefsKey = 'vision_assist_unified_settings_v5';
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'models/app_settings.dart';
 import 'screens/auth_screen.dart';
 import 'screens/link_user_screen.dart';
 import 'screens/parent_home_screen.dart';
 import 'screens/user_home_screen.dart';
 import 'services/auth_service.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const VisionAssistApp());
@@ -18,34 +21,7 @@ class VisionAssistApp extends StatelessWidget {
     return MaterialApp(
       title: 'Vision Assist',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: Colors.white,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2563EB),
-          brightness: Brightness.light,
-          surface: Colors.white,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF0F172A),
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.white,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: const Color(0xFFF8FAFC),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-        ),
-      ),
+      theme: AppTheme.lightTheme,
       home: const AppRoot(),
     );
   }
@@ -81,17 +57,57 @@ class _AppRootState extends State<AppRoot> {
     if (mounted) setState(() => _session = null);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildBody() {
     if (_loading) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        key: const ValueKey('loading'),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.userAccentSoft,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.userAccentBorder),
+                ),
+                child: const Icon(
+                  LucideIcons.glasses,
+                  size: 36,
+                  color: AppColors.userAccent,
+                ),
+              )
+                  .animate(onPlay: (c) => c.repeat(reverse: true))
+                  .scale(
+                    begin: const Offset(0.95, 0.95),
+                    end: const Offset(1.05, 1.05),
+                    duration: 900.ms,
+                  ),
+              const SizedBox(height: 16),
+              const Text(
+                'Vision Assist',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
     if (_session == null) {
       return AuthScreen(
+        key: const ValueKey('auth'),
         settings: _settings,
         onAuthenticated: (session, updatedSettings) {
           setState(() {
@@ -105,12 +121,14 @@ class _AppRootState extends State<AppRoot> {
     if (_session!.account.isParent) {
       if (_session!.account.linkedUserId == null) {
         return LinkUserScreen(
+          key: const ValueKey('link'),
           session: _session!,
           onLinked: (updated) => setState(() => _session = updated),
           onLogout: _logout,
         );
       }
       return ParentHomeScreen(
+        key: const ValueKey('parent_home'),
         session: _session!,
         onSessionUpdated: (updated) => setState(() => _session = updated),
         onLogout: _logout,
@@ -118,9 +136,20 @@ class _AppRootState extends State<AppRoot> {
     }
 
     return UserHomeScreen(
+      key: const ValueKey('user_home'),
       session: _session!,
       initialSettings: _settings,
       onLogout: _logout,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: _buildBody(),
     );
   }
 }

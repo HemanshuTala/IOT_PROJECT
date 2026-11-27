@@ -29,6 +29,7 @@ class AppAccount {
   final String name;
   final String email;
   final String role; // 'user' or 'parent'
+  final String phone;
   final String? pairingCode;
   final String? linkedUserId;
   final LinkedUser? linkedUser;
@@ -38,6 +39,7 @@ class AppAccount {
     required this.name,
     required this.email,
     required this.role,
+    this.phone = '',
     this.pairingCode,
     this.linkedUserId,
     this.linkedUser,
@@ -51,6 +53,7 @@ class AppAccount {
       name: json['name'] as String,
       email: json['email'] as String,
       role: json['role'] as String,
+      phone: (json['phone'] as String?) ?? '',
       pairingCode: json['pairingCode'] as String?,
       linkedUserId: json['linkedUserId'] as String?,
       linkedUser: json['linkedUser'] != null
@@ -64,6 +67,7 @@ class AppAccount {
         'name': name,
         'email': email,
         'role': role,
+        'phone': phone,
         'pairingCode': pairingCode,
         'linkedUserId': linkedUserId,
         'linkedUser': linkedUser?.toJson(),
@@ -128,6 +132,7 @@ class AuthService {
     required String email,
     required String password,
     String? role,
+    String? phone,
   }) async {
     final clean = _clean(backendUrl);
     final res = await http
@@ -138,6 +143,7 @@ class AuthService {
             'email': email.trim(),
             'password': password,
             'role': ?role,
+            if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
           }),
         )
         .timeout(const Duration(seconds: 15));
@@ -162,6 +168,7 @@ class AuthService {
     required String email,
     required String password,
     required String role,
+    String? phone,
   }) async {
     final clean = _clean(backendUrl);
     final res = await http
@@ -173,6 +180,7 @@ class AuthService {
             'email': email.trim(),
             'password': password,
             'role': role,
+            if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
           }),
         )
         .timeout(const Duration(seconds: 15));
