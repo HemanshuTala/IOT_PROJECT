@@ -25,7 +25,36 @@ class HuggingFaceService {
   HuggingFaceService({http.Client? client}) : _client = client ?? http.Client();
 
   static const _defaultPrompt =
-      'Describe what is directly in front of the camera in 1 short sentence, focusing on obstacles, objects, people, doors, or stairs.';
+      'You are the eyes of a blind person wearing smart glasses. In 1 short direct sentence, tell them what is directly ahead and any obstacles, stairs, doors, or people using "in front of you" or "to your left/right". Never say "image", "photo", or "camera".';
+
+  /// Formats any model output into 1 short, eye-level sentence for TTS.
+  String _formatForBlindUser(String raw, {bool addAheadPrefix = false}) {
+    var concise = raw
+        .replaceFirst(
+            RegExp(
+                r'^(In the image,?\s*|The image shows\s*|This image shows\s*|The image captures\s*|This image captures\s*|In this photo,?\s*|The photo shows\s*|A view of\s*|Looking at\s*)',
+                caseSensitive: false),
+            '')
+        .trim();
+
+    final sentenceEnd = concise.indexOf(RegExp(r'[.!?](\s|$)'));
+    if (sentenceEnd > 0) {
+      concise = concise.substring(0, sentenceEnd + 1).trim();
+    }
+    if (concise.length > 120) {
+      final cut = concise.lastIndexOf(' ', 117);
+      concise = '${concise.substring(0, cut > 40 ? cut : 117).trim()}...';
+    }
+    if (concise.isEmpty) return raw.trim();
+
+    if (addAheadPrefix &&
+        !RegExp(r'^(Ahead|In front|To your|On your|Clear)', caseSensitive: false)
+            .hasMatch(concise)) {
+      final lowerFirst = concise[0].toLowerCase() + concise.substring(1);
+      return 'Ahead: $lowerFirst';
+    }
+    return concise[0].toUpperCase() + concise.substring(1);
+  }
 
   Future<HuggingFaceResult> analyzeImage({
     required Uint8List imageBytes,
@@ -326,15 +355,9 @@ class HuggingFaceService {
       );
     }
 
-    // Trim verbose boilerplate so TTS gets straight to the point
-    final concise = latestText
-        .replaceFirst(RegExp(r'^(In the image,?\s*|The image shows\s*|This image shows\s*)', caseSensitive: false), '')
-        .trim();
     return HuggingFaceResult(
       success: true,
-      text: concise.isNotEmpty
-          ? concise[0].toUpperCase() + concise.substring(1)
-          : latestText,
+      text: _formatForBlindUser(latestText),
       latencyInfo: timing,
     );
   }
@@ -432,30 +455,9 @@ class HuggingFaceService {
       );
     }
 
-    var concise = extracted
-        .replaceFirst(
-            RegExp(
-                r'^(In the image,?\s*|The image shows\s*|This image shows\s*|The image captures\s*|This image captures\s*)',
-                caseSensitive: false),
-            '')
-        .trim();
-
-    // Florence-2 often returns a multi-sentence paragraph; keep only the first sentence
-    // and cap at 120 chars so TTS stays fast and clear for blind users.
-    final sentenceEnd = concise.indexOf(RegExp(r'[.!?](\s|$)'));
-    if (sentenceEnd > 0) {
-      concise = concise.substring(0, sentenceEnd + 1).trim();
-    }
-    if (concise.length > 120) {
-      final cut = concise.lastIndexOf(' ', 117);
-      concise = '${concise.substring(0, cut > 40 ? cut : 117).trim()}...';
-    }
-
     return HuggingFaceResult(
       success: true,
-      text: concise.isNotEmpty
-          ? concise[0].toUpperCase() + concise.substring(1)
-          : extracted,
+      text: _formatForBlindUser(extracted, addAheadPrefix: true),
       latencyInfo:
           'Florence2 Up:${upSw.elapsedMilliseconds}ms | Call:${callSw.elapsedMilliseconds}ms | Gen:${genSw.elapsedMilliseconds}ms | Total:${totalSw.elapsedMilliseconds}ms',
     );
@@ -547,7 +549,7 @@ class HuggingFaceService {
     }
     return HuggingFaceResult(
       success: true,
-      text: extracted[0].toUpperCase() + extracted.substring(1),
+      text: _formatForBlindUser(extracted, addAheadPrefix: true),
       latencyInfo:
           'BLIP2 Up:${upSw.elapsedMilliseconds}ms | Call:${callSw.elapsedMilliseconds}ms | Gen:${genSw.elapsedMilliseconds}ms | Total:${totalSw.elapsedMilliseconds}ms',
     );

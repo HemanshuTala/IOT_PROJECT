@@ -67,6 +67,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   DateTime _lastButtonDescribe = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _analyzeStartedAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _watchdogTimer;
+  Timer? _reconnectTimer;
 
   @override
   void initState() {
@@ -194,9 +195,10 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
     try {
       final channel = WebSocketChannel.connect(Uri.parse(_buildWsUrl()));
-      await channel.ready;
+      await channel.ready.timeout(const Duration(seconds: 6));
 
       _channel = channel;
+      _reconnectTimer?.cancel();
       setState(() {
         _isConnected = true;
         _statusText = 'Glasses connected';
@@ -221,12 +223,14 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
             _isConnected = false;
             _statusText = 'Stream error';
           });
+          _scheduleReconnect();
         },
         onDone: () {
           setState(() {
             _isConnected = false;
             _statusText = 'Disconnected';
           });
+          _scheduleReconnect();
         },
       );
     } catch (e) {
@@ -234,7 +238,18 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         _isConnected = false;
         _statusText = 'Connection failed';
       });
+      _scheduleReconnect();
     }
+  }
+
+  void _scheduleReconnect() {
+    if (!mounted) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && !_isConnected) {
+        _connect(fetchIp: false);
+      }
+    });
   }
 
   void _handleSensorUpdate(SensorData parsed) {
@@ -542,6 +557,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   }
 
   void _disconnect() {
+    _reconnectTimer?.cancel();
     _subscription?.cancel();
     _channel?.sink.close();
   }
