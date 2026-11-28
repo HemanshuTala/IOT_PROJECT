@@ -73,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Text(
         text,
         style: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
           color: AppColors.inkSecondary,
         ),
@@ -91,16 +91,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: _save,
             child: const Text(
               'Save',
-              style: TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           _sectionLabel('Connections'),
-          CleanSection(
+          AppCard(
             child: Column(
               children: [
                 TextField(
@@ -136,7 +136,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 20),
 
           _sectionLabel('Moondream1 Vision Model'),
-          CleanSection(
+          AppCard(
             child: Column(
               children: [
                 DropdownButtonFormField<HfEndpointMode>(
@@ -203,7 +203,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 20),
 
           _sectionLabel('Voice & Auto-Describe'),
-          CleanSection(
+          AppCard(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               children: [
@@ -211,7 +211,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Speak Descriptions Automatically',
-                    style: TextStyle(fontSize: 14),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                   value: _speakAuto,
                   onChanged: (v) => setState(() => _speakAuto = v),
@@ -227,13 +227,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           const Text(
                             'Speech Rate',
-                            style: TextStyle(fontSize: 14),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                           Text(
                             '${_speechRate.toStringAsFixed(2)}x',
                             style: AppTheme.mono(
                               fontSize: 12.5,
-                              color: AppColors.inkSecondary,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -253,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Auto-Describe Periodically',
-                    style: TextStyle(fontSize: 14),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                   value: _autoDescribe,
                   onChanged: (v) => setState(() => _autoDescribe = v),
@@ -271,13 +275,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               children: [
                                 const Text(
                                   'Describe Interval',
-                                  style: TextStyle(fontSize: 14),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                                 Text(
                                   '$_autoInterval sec',
                                   style: AppTheme.mono(
                                     fontSize: 12.5,
-                                    color: AppColors.inkSecondary,
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],

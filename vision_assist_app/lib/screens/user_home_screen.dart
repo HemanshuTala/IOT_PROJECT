@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -57,6 +58,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   final List<Uint8List> _recentFrames = [];
   DateTime _lastFrameBuffered = DateTime.fromMillisecondsSinceEpoch(0);
   Map<String, dynamic>? _cachedLocation;
+  String _linkedParentPhone = '';
   SensorData _sensorData = const SensorData();
   bool _prevBtnPressed = false;
   DateTime _lastImpactAlert = DateTime.fromMillisecondsSinceEpoch(0);
@@ -78,6 +80,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     );
     _configureTimers();
     _getQuickLocation();
+    _fetchLinkedParentPhone();
     await _connect();
   }
 
@@ -336,10 +339,40 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     }
   }
 
+  Future<void> _fetchLinkedParentPhone() async {
+    try {
+      final base = _settings.backendUrl.trim().replaceAll(RegExp(r'/$'), '');
+      final res = await http.get(
+        Uri.parse('$base/api/auth/me'),
+        headers: {'Authorization': 'Bearer ${widget.session.token}'},
+      ).timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final userMap = data['user'] as Map<String, dynamic>?;
+        final p = (userMap?['linkedParentPhone'] as String?)?.trim() ?? '';
+        if (p.isNotEmpty) _linkedParentPhone = p;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _callParentDirectly() async {
+    final raw = _linkedParentPhone.isNotEmpty
+        ? _linkedParentPhone
+        : _settings.emergencyPhone.trim();
+    final digits = raw.replaceAll(RegExp(r'[\s\-()]'), '');
+    if (digits.isEmpty) return;
+    final phone = digits.startsWith('+')
+        ? digits
+        : (digits.length == 10 ? '+91$digits' : '+$digits');
+    try {
+      await FlutterPhoneDirectCaller.callNumber(phone);
+    } catch (_) {}
+  }
+
   Future<void> _triggerSos({required String source}) async {
     final msg = 'SOS ALERT ($source): User needs immediate help!';
-    _speakEmergency('SOS alert sent to parent.');
-    final location = await _getQuickLocation();
+    final speechFuture = _speakEmergency('SOS alert sent. Calling parent.');
+    final location = _cachedLocation ?? await _getQuickLocation();
     final frames = List<Uint8List>.from(_recentFrames);
     if (frames.isEmpty && _imageBytes != null) frames.add(_imageBytes!);
 
@@ -352,6 +385,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       alertMessage: msg,
       emergencyPhone: _settings.emergencyPhone,
     );
+    await speechFuture;
+    await _callParentDirectly();
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
@@ -370,8 +405,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     final msg =
         'FALL DETECTED! Gyro: ${parsed.gyroMagnitude.toStringAsFixed(1)} rad/s, '
         'Accel: ${parsed.accelMagnitude.toStringAsFixed(1)} m/s²';
-    _speakEmergency('Fall detected! Alert sent to parent.');
-    final location = await _getQuickLocation();
+    final speechFuture = _speakEmergency('Fall detected! Calling parent.');
+    final location = _cachedLocation ?? await _getQuickLocation();
     final frames = List<Uint8List>.from(_recentFrames);
     if (frames.isEmpty && _imageBytes != null) frames.add(_imageBytes!);
 
@@ -384,6 +419,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       alertMessage: msg,
       emergencyPhone: _settings.emergencyPhone,
     );
+    await speechFuture;
+    await _callParentDirectly();
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(

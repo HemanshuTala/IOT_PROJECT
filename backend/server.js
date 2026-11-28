@@ -201,6 +201,31 @@ async function sendTwilioAlert(user, alertMessage, overridePhone = '', location 
   return results;
 }
 
+async function sendNtfyAlert(user, alertMessage, location = null, caption = '') {
+  const topic = `vision-assist-${user.pairingCode || user._id.toString().slice(-6)}`;
+  const locLine = location && location.mapsUrl ? `\nMap: ${location.mapsUrl}` : '';
+  const sceneLine = caption && caption.trim() ? `\nScene: ${caption.trim()}` : '';
+  const headers = {
+    Title: `Vision Assist Alert: ${user.name}`,
+    Priority: 'urgent',
+    Tags: 'rotating_light,sos',
+  };
+  if (location && location.mapsUrl) {
+    headers['Click'] = location.mapsUrl;
+    headers['Actions'] = `view, Open Google Maps, ${location.mapsUrl}`;
+  }
+  try {
+    const res = await fetch(`https://ntfy.sh/${topic}`, {
+      method: 'POST',
+      headers,
+      body: `${alertMessage}${sceneLine}${locLine}`,
+    });
+    console.log(`[ntfy -> ${topic}] ${res.status}`);
+  } catch (err) {
+    console.error(`[ntfy -> ${topic}] Error:`, err.message);
+  }
+}
+
 function extractTextFromHf(data) {
   if (!data) return '';
   if (typeof data === 'string') return data.trim();
@@ -298,9 +323,14 @@ app.post('/api/auth/login', async (req, res) => {
     if (user.linkedUserId) {
       linkedUser = await User.findById(user.linkedUserId);
     }
+    let linkedParentPhone = '';
+    if (user.role === 'user') {
+      const parent = await User.findOne({ role: 'parent', linkedUserId: user._id, phone: { $ne: '' } }).lean();
+      linkedParentPhone = parent?.phone || '';
+    }
 
     const token = signToken(user);
-    res.json({ token, user: serializeUser(user, linkedUser) });
+    res.json({ token, user: { ...serializeUser(user, linkedUser), linkedParentPhone } });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -311,7 +341,12 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
   if (req.user.linkedUserId) {
     linkedUser = await User.findById(req.user.linkedUserId);
   }
-  res.json({ user: serializeUser(req.user, linkedUser) });
+  let linkedParentPhone = '';
+  if (req.user.role === 'user') {
+    const parent = await User.findOne({ role: 'parent', linkedUserId: req.user._id, phone: { $ne: '' } }).lean();
+    linkedParentPhone = parent?.phone || '';
+  }
+  res.json({ user: { ...serializeUser(req.user, linkedUser), linkedParentPhone } });
 });
 
 // Parent links to Blind User via pairingCode or email
@@ -387,7 +422,10 @@ app.post('/api/user/alert', authMiddleware, async (req, res) => {
       alertMessage,
     });
 
-    const twilio = await sendTwilioAlert(req.user, alertMessage, emergencyPhone || '', location || null, updated.caption || '').catch((e) => [{ error: e.message }]);
+    const [twilio] = await Promise.all([
+      sendTwilioAlert(req.user, alertMessage, emergencyPhone || '', location || null, updated.caption || '').catch((e) => [{ error: e.message }]),
+      sendNtfyAlert(req.user, alertMessage, location || null, updated.caption || '').catch(() => {}),
+    ]);
 
     res.status(201).json({ ok: true, alert: savedAlert, twilio });
   } catch (err) {
@@ -588,6 +626,7 @@ wss.on('connection', async (ws, req) => {
               recentImages: frames5,
             });
             sendTwilioAlert(user, msg.alertMessage, msg.emergencyPhone || '', msg.location || null, updated.caption || '').catch(() => {});
+            sendNtfyAlert(user, msg.alertMessage, msg.location || null, updated.caption || '').catch(() => {});
           }
 
           broadcastToParents(userId, {
