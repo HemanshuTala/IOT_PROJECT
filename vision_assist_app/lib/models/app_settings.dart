@@ -21,7 +21,7 @@ class AppSettings {
   final String emergencyPhone;
 
   const AppSettings({
-    this.backendUrl = 'http://localhost:5000',
+    this.backendUrl = 'https://iot-project-2uzu.onrender.com',
     this.esp32WsUrl = 'ws://192.168.4.1:81',
     this.hfUrl = 'https://vikhyatk-moondream1.hf.space',
     this.hfToken = '',
@@ -77,7 +77,8 @@ class AppSettings {
     final modeIdx =
         (json['hfMode'] as int?) ?? HfEndpointMode.moondreamSpace.index;
     return AppSettings(
-      backendUrl: (json['backendUrl'] as String?) ?? 'http://localhost:5000',
+      backendUrl:
+          (json['backendUrl'] as String?) ?? 'https://iot-project-2uzu.onrender.com',
       esp32WsUrl: (json['esp32WsUrl'] as String?) ?? 'ws://192.168.4.1:81',
       hfUrl:
           (json['hfUrl'] as String?) ?? 'https://vikhyatk-moondream1.hf.space',
@@ -92,7 +93,7 @@ class AppSettings {
     );
   }
 
-  static const _prefsKey = 'vision_assist_unified_settings_v5';
+  static const _prefsKey = 'vision_assist_unified_settings_v6';
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();

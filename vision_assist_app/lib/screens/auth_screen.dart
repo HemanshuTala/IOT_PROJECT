@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../models/app_settings.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_svgs.dart';
 import '../widgets/ui_components.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -133,12 +134,21 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 250),
-                        child: Icon(
-                          isParent ? LucideIcons.shieldCheck : LucideIcons.glasses,
-                          key: ValueKey(_selectedRole),
-                          size: 38,
-                          color: accent,
-                        ),
+                        child: isParent
+                            ? KeyedSubtree(
+                                key: const ValueKey('parent'),
+                                child: AppSvgs.parentChildLink(
+                                  accent: accent,
+                                  size: 44,
+                                ),
+                              )
+                            : KeyedSubtree(
+                                key: const ValueKey('user'),
+                                child: AppSvgs.smartGlassesHero(
+                                  accent: accent,
+                                  size: 44,
+                                ),
+                              ),
                       ),
                     ),
                   )

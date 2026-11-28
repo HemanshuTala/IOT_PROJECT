@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../models/sensor_data.dart';
 import '../theme/app_theme.dart';
+import 'app_svgs.dart';
 
 /// Clean elevated surface card with subtle border and ambient shadow.
 class SurfaceCard extends StatelessWidget {
@@ -151,7 +152,7 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
         ),
-        if (trailing != null) trailing!,
+        ?trailing,
       ],
     );
   }
@@ -214,16 +215,14 @@ class CameraViewport extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      LucideIcons.cameraOff,
-                      size: 32,
-                      color: Colors.white.withValues(alpha: 0.35),
-                    ),
+                    AppSvgs.cameraStandby(size: 56)
+                        .animate(onPlay: (c) => c.repeat(reverse: true))
+                        .fade(begin: 0.55, end: 1.0, duration: 1400.ms),
                     const SizedBox(height: 10),
                     Text(
                       emptyLabel,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.65),
+                        color: Colors.white.withValues(alpha: 0.7),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),

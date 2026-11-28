@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/app_settings.dart';
 import '../models/sensor_data.dart';
@@ -10,6 +13,8 @@ import '../services/auth_service.dart';
 import '../services/huggingface_service.dart';
 import '../services/parent_sync_service.dart';
 import '../services/tts_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ui_components.dart';
 import 'settings_screen.dart';
 
 class UserHomeScreen extends StatefulWidget {
@@ -126,11 +131,41 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     final newUrl = _buildWsUrl();
     _settings = _settings.copyWith(esp32WsUrl: newUrl);
     await _settings.save();
-    await _connect();
+    await _connect(fetchIp: false);
   }
 
-  Future<void> _connect() async {
+  static const _espIpLookupUrl =
+      'https://cslab.manishkumardev.me/cslab_api/get_ip.php';
+
+  Future<void> _fetchLatestEspIp() async {
+    try {
+      final res = await http
+          .get(Uri.parse(_espIpLookupUrl))
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final ip = (data['ip_address'] as String?)?.trim() ?? '';
+        if (data['status'] == 'success' && ip.isNotEmpty) {
+          _hostController.text = ip;
+          _settings = _settings.copyWith(esp32WsUrl: 'ws://$ip:81');
+          await _settings.save();
+        }
+      }
+    } catch (_) {
+      // Fall back to existing host in _hostController
+    }
+  }
+
+  Future<void> _connect({bool fetchIp = true}) async {
     _disconnect();
+    if (fetchIp) {
+      setState(() {
+        _isConnected = false;
+        _statusText = 'Fetching ESP32-CAM IP...';
+      });
+      await _fetchLatestEspIp();
+      if (!mounted) return;
+    }
     final wsUrl = _buildWsUrl();
     setState(() {
       _isConnected = false;
@@ -326,7 +361,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: ok ? Colors.red.shade700 : Colors.orange.shade800,
+        backgroundColor: ok ? AppColors.dangerDark : AppColors.warning,
         content: Text(
           ok
               ? 'SOS sent to Parent ($source)'
@@ -358,7 +393,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: ok ? Colors.red.shade700 : Colors.orange.shade800,
+        backgroundColor: ok ? AppColors.dangerDark : AppColors.warning,
         content: Text(
           ok
               ? 'Fall detected! Parent alerted.'
@@ -388,8 +423,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       final espChanged = updated.esp32WsUrl != _settings.esp32WsUrl;
       final backendChanged = updated.backendUrl != _settings.backendUrl;
       _settings = updated;
-      // Keep the text field in sync with settings
-      _hostController.text = _rawHost(_settings.esp32WsUrl);
       await _settings.save();
       await _ttsService.setSpeechRate(_settings.speechRate);
       _configureTimers();
@@ -417,7 +450,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   void dispose() {
     _autoDescribeTimer?.cancel();
     _parentSyncTimer?.cancel();
-    _hostController.dispose();
     _disconnect();
     _hfService.dispose();
     _parentSync.dispose();
@@ -429,11 +461,24 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   Widget build(BuildContext context) {
     final bool btnPressed = _sensorData.btn;
     final pairingCode = widget.session.account.pairingCode ?? '------';
+    final userName = widget.session.account.name;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text('ESP32-CAM ($_packetCount pkts)'),
+        titleSpacing: 16,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Smart Glasses'),
+            Text(
+              '$userName • $_packetCount pkts',
+              style: AppTheme.mono(
+                fontSize: 11,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
         actions: [
           GestureDetector(
             onTap: () {
@@ -444,59 +489,74 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
             },
             child: Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 margin: const EdgeInsets.only(right: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  color: AppColors.userAccentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.userAccentBorder),
                 ),
-                child: Text(
-                  'CODE: $pairingCode',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                    color: Color(0xFF0F172A),
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      pairingCode,
+                      style: AppTheme.mono(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11.5,
+                        color: AppColors.userAccentDark,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Icon(
+                      LucideIcons.copy,
+                      size: 12,
+                      color: AppColors.userAccent,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(LucideIcons.refreshCw, size: 19),
             onPressed: _connect,
             tooltip: 'Reconnect',
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(LucideIcons.settings, size: 19),
             onPressed: _openSettings,
             tooltip: 'Settings',
           ),
           IconButton(
-            icon: const Icon(Icons.logout),
+            icon: const Icon(LucideIcons.logOut, size: 19),
             onPressed: widget.onLogout,
             tooltip: 'Logout',
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ESP32 Host / IP Input Row
-            Row(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+        children: [
+          // ESP32 Host / IP Input Card
+          SurfaceCard(
+            padding: const EdgeInsets.all(12),
+            borderRadius: 16,
+            child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _hostController,
+                    style: AppTheme.mono(fontSize: 13),
                     decoration: InputDecoration(
-                      labelText: 'ESP32 Host or IP',
-                      hintText: '192.168.4.1  or  esp32cam.local',
-                      border: const OutlineInputBorder(),
+                      labelText: 'ESP32 Host / IP',
+                      hintText: '192.168.4.1',
                       isDense: true,
+                      prefixIcon: const Icon(LucideIcons.wifi, size: 17),
                       suffixIcon: IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
+                        icon: const Icon(LucideIcons.x, size: 16),
                         onPressed: () => _hostController.clear(),
                         tooltip: 'Clear',
                       ),
@@ -506,237 +566,234 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                     onSubmitted: (_) => _connectFromField(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
+                const SizedBox(width: 10),
+                FilledButton.icon(
                   onPressed: _connectFromField,
-                  icon: const Icon(Icons.wifi_tethering, size: 18),
+                  icon: const Icon(LucideIcons.radio, size: 16),
                   label: const Text('Connect'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.userAccent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+          ).animate().fadeIn(duration: 280.ms).slideY(begin: 0.04, end: 0),
+          const SizedBox(height: 10),
 
-            // Connection Status Bar
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-              decoration: BoxDecoration(
-                color: _isConnected ? Colors.green.shade100 : Colors.red.shade100,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                _statusText,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _isConnected ? Colors.green.shade900 : Colors.red.shade900,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Parent Sync Status Bar (tap to reconnect)
-            InkWell(
-              onTap: () async {
-                await _parentSync.connect(
-                  backendUrl: _settings.backendUrl,
-                  authToken: widget.session.token,
-                );
-                if (mounted) setState(() {});
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                decoration: BoxDecoration(
-                  color: _parentSync.isConnected
-                      ? const Color(0xFFECFDF5)
-                      : const Color(0xFFFFF7ED),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: _parentSync.isConnected
-                        ? const Color(0xFFA7F3D0)
-                        : const Color(0xFFFED7AA),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      _parentSync.isConnected
-                          ? Icons.family_restroom
-                          : Icons.cloud_off,
-                      size: 16,
-                      color: _parentSync.isConnected
-                          ? const Color(0xFF065F46)
-                          : const Color(0xFF9A3412),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _parentSync.isConnected
-                          ? 'Parent Link: Connected (Live & SOS Ready)'
-                          : 'Parent Link: Offline — Tap to reconnect',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _parentSync.isConnected
-                            ? const Color(0xFF065F46)
-                            : const Color(0xFF9A3412),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Live Camera Image (1 FPS)
-            SizedBox(
-              height: 210,
-              child: GestureDetector(
-                onTap: () => _describeCurrentFrame(speakIfError: true),
+          // Dual Status Strip (Glasses + Parent-Child Link)
+          Row(
+            children: [
+              Expanded(
                 child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black12,
-                    borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 12,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
+                  decoration: BoxDecoration(
+                    color: _isConnected
+                        ? AppColors.successSoft
+                        : AppColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _isConnected
+                          ? AppColors.successBorder
+                          : AppColors.dangerBorder,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _imageBytes != null
-                          ? Image.memory(
-                              _imageBytes!,
-                              fit: BoxFit.contain,
-                              gaplessPlayback: true,
-                            )
-                          : const Center(child: Text('Waiting for image...')),
-                      if (_isAnalyzing)
-                        Container(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          child: const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CircularProgressIndicator(),
-                                SizedBox(height: 8),
-                                Text('Analyzing with Moondream1...'),
-                              ],
-                            ),
-                          ),
+                      LivePulseBadge(
+                        active: _isConnected,
+                        label:
+                            _isConnected ? 'GLASSES ONLINE' : 'GLASSES OFFLINE',
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _statusText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
                         ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-
-            // Moondream1 Description + Action Row
-            Card(
-              color: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              const SizedBox(width: 10),
+              Expanded(
+                child: InkWell(
+                  onTap: () async {
+                    await _parentSync.connect(
+                      backendUrl: _settings.backendUrl,
+                      authToken: widget.session.token,
+                    );
+                    if (mounted) setState(() {});
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _parentSync.isConnected
+                          ? AppColors.parentAccentSoft
+                          : AppColors.warningSoft,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _parentSync.isConnected
+                            ? AppColors.parentAccentBorder
+                            : AppColors.warningBorder,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Moondream1 Output',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        LivePulseBadge(
+                          active: _parentSync.isConnected,
+                          label: _parentSync.isConnected
+                              ? 'PARENT SYNCED'
+                              : 'PARENT OFFLINE',
+                          activeColor: AppColors.parentAccent,
+                          inactiveColor: AppColors.warning,
                         ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _ttsService.speak(_descriptionText),
-                          icon: const Icon(Icons.volume_up, color: Color(0xFF2563EB)),
+                        const SizedBox(height: 3),
+                        Text(
+                          _parentSync.isConnected
+                              ? 'Code $pairingCode • GPS Ready'
+                              : 'Tap to reconnect',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
-                    Text(_descriptionText, style: const TextStyle(fontSize: 15)),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.red.shade700,
-                        ),
-                        onPressed: () => _triggerSos(source: 'App SOS Button'),
-                        icon: const Icon(Icons.sos),
-                        label: const Text('SOS'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // MPU6050 Data Card
-            Card(
-              color: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'MPU6050 Sensor',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Accel (m/s²):  X: ${_sensorData.ax}   Y: ${_sensorData.ay}   Z: ${_sensorData.az}',
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Gyro (rad/s):  X: ${_sensorData.gx}   Y: ${_sensorData.gy}   Z: ${_sensorData.gz}',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Button State Card
-            Card(
-              color: btnPressed ? Colors.blue.shade50 : Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-              ),
-              child: ListTile(
-                leading: Icon(
-                  btnPressed
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: btnPressed ? Colors.blue : Colors.grey,
-                ),
-                title: const Text('Hardware Button (GPIO 13)'),
-                trailing: Text(
-                  btnPressed ? 'PRESSED' : 'RELEASED',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: btnPressed ? Colors.blue : Colors.grey,
                   ),
                 ),
               ),
+            ],
+          ).animate().fadeIn(delay: 60.ms, duration: 280.ms),
+          const SizedBox(height: 12),
+
+          // Live Camera Viewport
+          CameraViewport(
+            imageBytes: _imageBytes,
+            isAnalyzing: _isAnalyzing,
+            isConnected: _isConnected,
+            emptyLabel: 'Waiting for ESP32-CAM frame...',
+            tapHint: 'Tap to describe',
+            onTap: () => _describeCurrentFrame(speakIfError: true),
+          ).animate().fadeIn(delay: 110.ms, duration: 300.ms),
+          const SizedBox(height: 12),
+
+          // Moondream1 Description + SOS Action
+          SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeader(
+                  icon: LucideIcons.sparkles,
+                  title: 'Moondream1 Scene Output',
+                  iconColor: AppColors.userAccent,
+                  trailing: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Speak description',
+                    onPressed: () => _ttsService.speak(_descriptionText),
+                    icon: const Icon(
+                      LucideIcons.volume2,
+                      size: 19,
+                      color: AppColors.userAccent,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _descriptionText,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.danger,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: () => _triggerSos(source: 'App SOS Button'),
+                    icon: const Icon(LucideIcons.siren, size: 18),
+                    label: const Text('TRIGGER SOS ALERT'),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          )
+              .animate()
+              .fadeIn(delay: 160.ms, duration: 320.ms)
+              .slideY(begin: 0.04, end: 0),
+          const SizedBox(height: 12),
+
+          // MPU6050 Telemetry & Hardware Button Card
+          SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeader(
+                  icon: LucideIcons.activity,
+                  title: 'MPU6050 Telemetry',
+                  iconColor: AppColors.parentAccent,
+                  trailing: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: btnPressed
+                          ? AppColors.userAccent
+                          : AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: btnPressed
+                            ? AppColors.userAccent
+                            : AppColors.border,
+                      ),
+                    ),
+                    child: Text(
+                      btnPressed ? 'BTN PRESSED' : 'BTN IDLE',
+                      style: AppTheme.mono(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: btnPressed
+                            ? Colors.white
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TelemetryGrid(sensor: _sensorData),
+              ],
+            ),
+          )
+              .animate()
+              .fadeIn(delay: 210.ms, duration: 320.ms)
+              .slideY(begin: 0.04, end: 0),
+        ],
       ),
     );
   }

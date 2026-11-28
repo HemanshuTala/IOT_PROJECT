@@ -9,6 +9,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/sensor_data.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_svgs.dart';
 import '../widgets/ui_components.dart';
 import 'link_user_screen.dart';
 
@@ -553,15 +554,14 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     alignment: Alignment.center,
-                    child: const Column(
+                    child: Column(
                       children: [
-                        Icon(
-                          LucideIcons.shieldCheck,
-                          size: 28,
-                          color: AppColors.textMuted,
+                        AppSvgs.shieldSafe(
+                          accent: AppColors.parentAccent,
+                          size: 42,
                         ),
-                        SizedBox(height: 6),
-                        Text(
+                        const SizedBox(height: 8),
+                        const Text(
                           'No alerts recorded yet.',
                           style: TextStyle(
                             color: AppColors.textMuted,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'models/app_settings.dart';
 import 'screens/auth_screen.dart';
 import 'screens/link_user_screen.dart';
@@ -8,6 +7,7 @@ import 'screens/parent_home_screen.dart';
 import 'screens/user_home_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_svgs.dart';
 
 void main() {
   runApp(const VisionAssistApp());
@@ -72,10 +72,9 @@ class _AppRootState extends State<AppRoot> {
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: AppColors.userAccentBorder),
                 ),
-                child: const Icon(
-                  LucideIcons.glasses,
-                  size: 36,
-                  color: AppColors.userAccent,
+                child: AppSvgs.smartGlassesHero(
+                  accent: AppColors.userAccent,
+                  size: 42,
                 ),
               )
                   .animate(onPlay: (c) => c.repeat(reverse: true))

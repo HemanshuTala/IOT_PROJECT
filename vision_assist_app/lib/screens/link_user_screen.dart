@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_svgs.dart';
 import '../widgets/ui_components.dart';
 
 class LinkUserScreen extends StatefulWidget {
@@ -89,10 +90,9 @@ class _LinkUserScreenState extends State<LinkUserScreen> {
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: AppColors.parentAccentBorder),
                       ),
-                      child: const Icon(
-                        LucideIcons.qrCode,
-                        size: 40,
-                        color: AppColors.parentAccent,
+                      child: AppSvgs.parentChildLink(
+                        accent: AppColors.parentAccent,
+                        size: 48,
                       ),
                     ),
                   ).animate().fadeIn(duration: 300.ms).scale(begin: const Offset(0.9, 0.9)),

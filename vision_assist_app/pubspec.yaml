@@ -42,6 +42,7 @@ dependencies:
   google_fonts: ^8.2.1
   flutter_animate: ^4.5.2
   lucide_icons_flutter: ^4.0.5
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
