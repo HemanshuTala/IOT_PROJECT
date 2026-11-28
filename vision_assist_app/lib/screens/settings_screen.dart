@@ -145,6 +145,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   decoration: const InputDecoration(labelText: 'Inference Mode'),
                   items: const [
                     DropdownMenuItem(
+                      value: HfEndpointMode.localLfm25Vl,
+                      child: Text(
+                        'On-Phone Offline (LFM2.5-VL-450M)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
                       value: HfEndpointMode.moondreamSpace,
                       child: Text(
                         'Hugging Face Space (vikhyatk/moondream1)',

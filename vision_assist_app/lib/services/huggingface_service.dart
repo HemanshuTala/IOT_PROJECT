@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../models/app_settings.dart';
 
@@ -20,12 +20,43 @@ class HuggingFaceResult {
 }
 
 class HuggingFaceService {
+  static const _localVlmChannel =
+      MethodChannel('com.iotglasses.vision_assist_app/local_vlm');
+  static const _localVlmProgress =
+      EventChannel('com.iotglasses.vision_assist_app/local_vlm_progress');
+
   final http.Client _client;
 
   HuggingFaceService({http.Client? client}) : _client = client ?? http.Client();
 
   static const _defaultPrompt =
       'Describe what is directly in front of the camera in 1 short sentence, focusing on obstacles, objects, people, doors, or stairs.';
+
+  Future<bool> isLocalModelReady() async {
+    try {
+      final ready = await _localVlmChannel.invokeMethod<bool>('isModelReady');
+      return ready == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Stream<int> get localDownloadProgress => _localVlmProgress
+      .receiveBroadcastStream()
+      .map((event) => (event as num).toInt());
+
+  Future<({bool ok, String message})> downloadLocalModel() async {
+    try {
+      final res = await _localVlmChannel
+          .invokeMapMethod<String, dynamic>('downloadModel');
+      return (
+        ok: res?['ok'] == true,
+        message: (res?['message'] as String?) ?? 'Download finished',
+      );
+    } catch (e) {
+      return (ok: false, message: 'Download error: $e');
+    }
+  }
 
   Future<HuggingFaceResult> analyzeImage({
     required Uint8List imageBytes,
@@ -42,6 +73,10 @@ class HuggingFaceService {
     }
 
     try {
+      if (settings.hfMode == HfEndpointMode.localLfm25Vl) {
+        return await _callLocalLfm25Vl(imageBytes: imageBytes);
+      }
+
       if (settings.hfMode == HfEndpointMode.moondreamSpace) {
         try {
           return await _callGradioMoondreamSpace(
@@ -152,6 +187,30 @@ class HuggingFaceService {
         text: 'Failed to reach model: $e',
       );
     }
+  }
+
+  Future<HuggingFaceResult> _callLocalLfm25Vl({
+    required Uint8List imageBytes,
+  }) async {
+    final ready = await isLocalModelReady();
+    if (!ready) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Offline LFM2.5-VL-450M not downloaded yet. Tap Download below.',
+      );
+    }
+    final res = await _localVlmChannel.invokeMapMethod<String, dynamic>(
+      'describeImage',
+      {'bytes': imageBytes, 'prompt': _defaultPrompt},
+    );
+    final ok = res?['ok'] == true;
+    final text = (res?['text'] as String?)?.trim() ?? '';
+    final ms = (res?['ms'] as num?)?.toInt() ?? 0;
+    return HuggingFaceResult(
+      success: ok && text.isNotEmpty,
+      text: text.isNotEmpty ? text : 'Local model returned empty text.',
+      latencyInfo: 'OnDevice(LFM2.5-VL):${ms}ms',
+    );
   }
 
   /// Calls the live Hugging Face Gradio Space (https://vikhyatk-moondream1.hf.space)
