@@ -63,6 +63,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   bool _prevBtnPressed = false;
   DateTime _lastImpactAlert = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastButtonDescribe = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _analyzeStartedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _watchdogTimer;
 
   @override
   void initState() {
@@ -86,6 +88,22 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   void _configureTimers() {
     _autoDescribeTimer?.cancel();
+
+    _watchdogTimer?.cancel();
+    _watchdogTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || !_settings.autoDescribe) return;
+      if (_isAnalyzing &&
+          DateTime.now().difference(_analyzeStartedAt) >
+              const Duration(seconds: 30)) {
+        setState(() => _isAnalyzing = false);
+      }
+      if (!_isAnalyzing &&
+          !_isSpeaking &&
+          _imageBytes != null &&
+          _hasNewFrame) {
+        _describeCurrentFrame(speakIfError: false);
+      }
+    });
 
     _parentSyncTimer?.cancel();
     _parentSyncTimer = Timer.periodic(
@@ -252,17 +270,24 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     }
 
     _hasNewFrame = false;
+    _analyzeStartedAt = DateTime.now();
     setState(() => _isAnalyzing = true);
 
-    final result = await _hfService.analyzeImage(
-      imageBytes: bytes,
-      settings: _settings,
-      authToken: widget.session.token,
-    );
+    late HuggingFaceResult result;
+    try {
+      result = await _hfService.analyzeImage(
+        imageBytes: bytes,
+        settings: _settings,
+        authToken: widget.session.token,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isAnalyzing = false);
+      }
+    }
 
     if (!mounted) return;
     setState(() {
-      _isAnalyzing = false;
       _descriptionText = result.text;
     });
 
@@ -482,6 +507,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   @override
   void dispose() {
     _autoDescribeTimer?.cancel();
+    _watchdogTimer?.cancel();
     _parentSyncTimer?.cancel();
     _hostController.dispose();
     _disconnect();

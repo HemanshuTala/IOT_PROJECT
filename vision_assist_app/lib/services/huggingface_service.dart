@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -220,32 +221,43 @@ class HuggingFaceService {
         await _client.send(sseReq).timeout(const Duration(seconds: 20));
 
     String latestText = '';
-    await for (final chunk
-        in sseStream.stream.transform(utf8.decoder).transform(const LineSplitter())) {
-      if (!chunk.startsWith('data:')) continue;
-      final jsonStr = chunk.substring(5).trim();
-      if (jsonStr.isEmpty) continue;
-      try {
-        final msg = jsonDecode(jsonStr) as Map<String, dynamic>;
-        final msgType = msg['msg'] as String?;
-        final output = msg['output'] as Map<String, dynamic>?;
-        final dataList = output?['data'] as List?;
-        if (dataList != null && dataList.isNotEmpty) {
-          final candidate = dataList.first?.toString().trim() ?? '';
-          if (candidate.isNotEmpty && candidate != 'Encoding image...') {
-            latestText = candidate;
-          }
-        }
-        if (msgType == 'process_completed') {
-          if (msg['success'] == false) {
-            final err = output?['error']?.toString().trim();
-            if (err != null && err.isNotEmpty) {
-              return HuggingFaceResult(success: false, text: 'Model busy: $err');
+    try {
+      await for (final chunk in sseStream.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .timeout(const Duration(seconds: 22))) {
+        if (!chunk.startsWith('data:')) continue;
+        final jsonStr = chunk.substring(5).trim();
+        if (jsonStr.isEmpty) continue;
+        try {
+          final msg = jsonDecode(jsonStr) as Map<String, dynamic>;
+          final msgType = msg['msg'] as String?;
+          final output = msg['output'] as Map<String, dynamic>?;
+          final dataList = output?['data'] as List?;
+          if (dataList != null && dataList.isNotEmpty) {
+            final candidate = dataList.first?.toString().trim() ?? '';
+            if (candidate.isNotEmpty && candidate != 'Encoding image...') {
+              latestText = candidate;
             }
           }
-          break;
-        }
-      } catch (_) {}
+          if (msgType == 'process_completed') {
+            if (msg['success'] == false) {
+              final err = output?['error']?.toString().trim();
+              if (err != null && err.isNotEmpty) {
+                return HuggingFaceResult(success: false, text: 'Model busy: $err');
+              }
+            }
+            break;
+          }
+        } catch (_) {}
+      }
+    } on TimeoutException {
+      if (latestText.isEmpty) {
+        return const HuggingFaceResult(
+          success: false,
+          text: 'Model response timed out, retrying next frame.',
+        );
+      }
     }
 
     if (latestText.isEmpty) {
