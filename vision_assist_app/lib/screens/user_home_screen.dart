@@ -50,10 +50,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   bool _isAnalyzing = false;
   bool _isSpeaking = false;
   bool _hasNewFrame = false;
-  bool _localModelReady = false;
-  bool _downloadingModel = false;
-  int _downloadProgress = 0;
-  StreamSubscription<int>? _downloadProgressSub;
   String _statusText = 'Connecting...';
   String _descriptionText =
       'Waiting for camera frame. Scene will be described automatically.';
@@ -88,46 +84,9 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     );
     _configureTimers();
     await Permission.phone.request();
-    _checkLocalModel();
     _getQuickLocation();
     _fetchLinkedParentPhone();
     await _connect();
-  }
-
-  Future<void> _checkLocalModel() async {
-    final ready = await _hfService.isLocalModelReady();
-    if (mounted) {
-      setState(() => _localModelReady = ready);
-    }
-  }
-
-  Future<void> _downloadLocalModel() async {
-    if (_downloadingModel) return;
-    setState(() {
-      _downloadingModel = true;
-      _downloadProgress = 0;
-    });
-    _downloadProgressSub?.cancel();
-    _downloadProgressSub = _hfService.localDownloadProgress.listen((pct) {
-      if (mounted) setState(() => _downloadProgress = pct);
-    });
-
-    final res = await _hfService.downloadLocalModel();
-    await _downloadProgressSub?.cancel();
-    if (!mounted) return;
-    setState(() {
-      _downloadingModel = false;
-      _localModelReady = res.ok || _localModelReady;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: res.ok ? AppColors.primary : AppColors.red,
-        content: Text(res.message),
-      ),
-    );
-    if (res.ok && _imageBytes != null) {
-      _describeCurrentFrame(speakIfError: false);
-    }
   }
 
   void _configureTimers() {
@@ -589,7 +548,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   @override
   void dispose() {
-    _downloadProgressSub?.cancel();
     _autoDescribeTimer?.cancel();
     _watchdogTimer?.cancel();
     _parentSyncTimer?.cancel();
@@ -764,51 +722,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
             ],
           ),
           const SizedBox(height: 14),
-
-          if (_settings.hfMode == HfEndpointMode.localLfm25Vl &&
-              !_localModelReady) ...[
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Offline AI Model (LFM2.5-VL-450M)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Download once (~407 MB) to run 100% locally on your phone with zero internet.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (_downloadingModel) ...[
-                    LinearProgressIndicator(value: _downloadProgress / 100.0),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Downloading... $_downloadProgress%',
-                      style: AppTheme.mono(fontSize: 12),
-                    ),
-                  ] else
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _downloadLocalModel,
-                        icon: const Icon(LucideIcons.download, size: 17),
-                        label: const Text('Download Offline Model (407 MB)'),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
 
           // Moondream1 Scene Description Card
           AppCard(

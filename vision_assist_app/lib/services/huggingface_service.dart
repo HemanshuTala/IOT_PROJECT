@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/app_settings.dart';
 
@@ -20,43 +20,12 @@ class HuggingFaceResult {
 }
 
 class HuggingFaceService {
-  static const _localVlmChannel =
-      MethodChannel('com.iotglasses.vision_assist_app/local_vlm');
-  static const _localVlmProgress =
-      EventChannel('com.iotglasses.vision_assist_app/local_vlm_progress');
-
   final http.Client _client;
 
   HuggingFaceService({http.Client? client}) : _client = client ?? http.Client();
 
   static const _defaultPrompt =
       'Describe what is directly in front of the camera in 1 short sentence, focusing on obstacles, objects, people, doors, or stairs.';
-
-  Future<bool> isLocalModelReady() async {
-    try {
-      final ready = await _localVlmChannel.invokeMethod<bool>('isModelReady');
-      return ready == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Stream<int> get localDownloadProgress => _localVlmProgress
-      .receiveBroadcastStream()
-      .map((event) => (event as num).toInt());
-
-  Future<({bool ok, String message})> downloadLocalModel() async {
-    try {
-      final res = await _localVlmChannel
-          .invokeMapMethod<String, dynamic>('downloadModel');
-      return (
-        ok: res?['ok'] == true,
-        message: (res?['message'] as String?) ?? 'Download finished',
-      );
-    } catch (e) {
-      return (ok: false, message: 'Download error: $e');
-    }
-  }
 
   Future<HuggingFaceResult> analyzeImage({
     required Uint8List imageBytes,
@@ -73,19 +42,20 @@ class HuggingFaceService {
     }
 
     try {
-      if (settings.hfMode == HfEndpointMode.localLfm25Vl) {
-        return await _callLocalLfm25Vl(imageBytes: imageBytes);
-      }
-
       if (settings.hfMode == HfEndpointMode.moondreamSpace) {
         try {
-          return await _callGradioMoondreamSpace(
+          final primary = await _callGradioMoondreamSpace(
             imageBytes: imageBytes,
             spaceUrl: settings.hfUrl,
             hfToken: settings.hfToken,
           );
+          if (primary.success) return primary;
+
+          // If Moondream1 hit rate/ZeroGPU limit or returned empty, automatically fall back to Florence-2 Space
+          final fallback = await _callFlorence2Space(imageBytes: imageBytes);
+          if (fallback.success) return fallback;
+          return primary;
         } catch (e) {
-          // If phone has no internet (e.g. on ESP32-CAM Wi-Fi), fall back to USB-tunneled backend
           if (e.toString().contains('SocketException') ||
               e.toString().contains('Failed host lookup')) {
             return await _callBackendMoondream(
@@ -94,6 +64,11 @@ class HuggingFaceService {
               authToken: authToken,
             );
           }
+          // Try Florence-2 Space before giving up
+          try {
+            final fallback = await _callFlorence2Space(imageBytes: imageBytes);
+            if (fallback.success) return fallback;
+          } catch (_) {}
           rethrow;
         }
       }
@@ -187,30 +162,6 @@ class HuggingFaceService {
         text: 'Failed to reach model: $e',
       );
     }
-  }
-
-  Future<HuggingFaceResult> _callLocalLfm25Vl({
-    required Uint8List imageBytes,
-  }) async {
-    final ready = await isLocalModelReady();
-    if (!ready) {
-      return const HuggingFaceResult(
-        success: false,
-        text: 'Offline LFM2.5-VL-450M not downloaded yet. Tap Download below.',
-      );
-    }
-    final res = await _localVlmChannel.invokeMapMethod<String, dynamic>(
-      'describeImage',
-      {'bytes': imageBytes, 'prompt': _defaultPrompt},
-    );
-    final ok = res?['ok'] == true;
-    final text = (res?['text'] as String?)?.trim() ?? '';
-    final ms = (res?['ms'] as num?)?.toInt() ?? 0;
-    return HuggingFaceResult(
-      success: ok && text.isNotEmpty,
-      text: text.isNotEmpty ? text : 'Local model returned empty text.',
-      latencyInfo: 'OnDevice(LFM2.5-VL):${ms}ms',
-    );
   }
 
   /// Calls the live Hugging Face Gradio Space (https://vikhyatk-moondream1.hf.space)
@@ -366,6 +317,109 @@ class HuggingFaceService {
           ? concise[0].toUpperCase() + concise.substring(1)
           : latestText,
       latencyInfo: timing,
+    );
+  }
+
+  /// Fallback Vision Space: prithivMLmods/Florence-2-Image-Caption (0.23B)
+  Future<HuggingFaceResult> _callFlorence2Space({
+    required Uint8List imageBytes,
+  }) async {
+    const base = 'https://prithivmlmods-florence-2-image-caption.hf.space/gradio_api';
+    final totalSw = Stopwatch()..start();
+
+    final upSw = Stopwatch()..start();
+    final uploadReq = http.MultipartRequest('POST', Uri.parse('$base/upload'));
+    uploadReq.files.add(
+      http.MultipartFile.fromBytes('files', imageBytes, filename: 'frame.jpg'),
+    );
+    final uploadStream =
+        await _client.send(uploadReq).timeout(const Duration(seconds: 12));
+    final uploadRes = await http.Response.fromStream(uploadStream);
+    upSw.stop();
+    if (uploadRes.statusCode < 200 || uploadRes.statusCode >= 300) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Florence-2 upload failed.',
+      );
+    }
+    final uploadedList = jsonDecode(uploadRes.body) as List;
+    if (uploadedList.isEmpty) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Florence-2 upload returned no path.',
+      );
+    }
+
+    final callSw = Stopwatch()..start();
+    final callRes = await _client
+        .post(
+          Uri.parse('$base/call/describe_image'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'data': [
+              {
+                'path': uploadedList.first.toString(),
+                'meta': {'_type': 'gradio.FileData'},
+              },
+              'Florence-2-base',
+            ],
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    callSw.stop();
+    if (callRes.statusCode < 200 || callRes.statusCode >= 300) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Florence-2 call failed.',
+      );
+    }
+    final eventId = (jsonDecode(callRes.body) as Map<String, dynamic>)['event_id']
+        ?.toString();
+    if (eventId == null || eventId.isEmpty) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Florence-2 returned no event_id.',
+      );
+    }
+
+    final genSw = Stopwatch()..start();
+    final sseRes = await _client
+        .get(Uri.parse('$base/call/describe_image/$eventId'))
+        .timeout(const Duration(seconds: 25));
+    genSw.stop();
+    totalSw.stop();
+
+    String extracted = '';
+    for (final line in const LineSplitter().convert(sseRes.body)) {
+      if (!line.startsWith('data:')) continue;
+      final payload = line.substring(5).trim();
+      try {
+        final decoded = jsonDecode(payload);
+        if (decoded is List && decoded.isNotEmpty) {
+          extracted = decoded.first.toString().trim();
+        }
+      } catch (_) {}
+    }
+    if (extracted.isEmpty) {
+      return const HuggingFaceResult(
+        success: false,
+        text: 'Florence-2 returned no description.',
+      );
+    }
+
+    final concise = extracted
+        .replaceFirst(
+            RegExp(r'^(In the image,?\s*|The image shows\s*|This image shows\s*)',
+                caseSensitive: false),
+            '')
+        .trim();
+    return HuggingFaceResult(
+      success: true,
+      text: concise.isNotEmpty
+          ? concise[0].toUpperCase() + concise.substring(1)
+          : extracted,
+      latencyInfo:
+          'Florence2 Up:${upSw.elapsedMilliseconds}ms | Call:${callSw.elapsedMilliseconds}ms | Gen:${genSw.elapsedMilliseconds}ms | Total:${totalSw.elapsedMilliseconds}ms',
     );
   }
 

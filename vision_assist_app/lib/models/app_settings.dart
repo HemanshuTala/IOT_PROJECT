@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum HfEndpointMode {
-  localLfm25Vl,
   moondreamSpace,
   inferenceApi,
   customSpaceJson,
@@ -26,7 +25,7 @@ class AppSettings {
     this.esp32WsUrl = 'ws://192.168.4.1:81',
     this.hfUrl = 'https://vikhyatk-moondream1.hf.space',
     this.hfToken = '',
-    this.hfMode = HfEndpointMode.localLfm25Vl,
+    this.hfMode = HfEndpointMode.moondreamSpace,
     this.autoDescribe = true,
     this.autoDescribeIntervalSec = 5,
     this.speakAutomatically = true,
@@ -76,7 +75,7 @@ class AppSettings {
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     final modeIdx =
-        (json['hfMode'] as int?) ?? HfEndpointMode.localLfm25Vl.index;
+        (json['hfMode'] as int?) ?? HfEndpointMode.moondreamSpace.index;
     return AppSettings(
       backendUrl:
           (json['backendUrl'] as String?) ?? 'https://iot-project-2uzu.onrender.com',
@@ -94,7 +93,7 @@ class AppSettings {
     );
   }
 
-  static const _prefsKey = 'vision_assist_unified_settings_v8';
+  static const _prefsKey = 'vision_assist_unified_settings_v7';
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
