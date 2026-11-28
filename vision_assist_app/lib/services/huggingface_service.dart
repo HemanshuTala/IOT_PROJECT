@@ -9,11 +9,13 @@ class HuggingFaceResult {
   final bool success;
   final String text;
   final bool isModelLoading;
+  final String latencyInfo;
 
   const HuggingFaceResult({
     required this.success,
     required this.text,
     this.isModelLoading = false,
+    this.latencyInfo = '',
   });
 }
 
@@ -145,6 +147,7 @@ class HuggingFaceService {
     required String spaceUrl,
     required String hfToken,
   }) async {
+    final totalSw = Stopwatch()..start();
     final base = spaceUrl.trim().replaceAll(RegExp(r'/$'), '');
     final headers = <String, String>{};
     if (hfToken.trim().isNotEmpty) {
@@ -152,6 +155,7 @@ class HuggingFaceService {
     }
 
     // 1. Upload image frame to Gradio Space
+    final upSw = Stopwatch()..start();
     final uploadReq =
         http.MultipartRequest('POST', Uri.parse('$base/upload'));
     uploadReq.headers.addAll(headers);
@@ -165,10 +169,12 @@ class HuggingFaceService {
     final uploadStream =
         await _client.send(uploadReq).timeout(const Duration(seconds: 12));
     final uploadRes = await http.Response.fromStream(uploadStream);
+    upSw.stop();
     if (uploadRes.statusCode < 200 || uploadRes.statusCode >= 300) {
       return HuggingFaceResult(
         success: false,
         text: 'Upload failed (${uploadRes.statusCode}): ${_truncate(uploadRes.body)}',
+        latencyInfo: 'Upload ${upSw.elapsedMilliseconds}ms (err)',
       );
     }
 
@@ -182,6 +188,7 @@ class HuggingFaceService {
     final uploadedPath = uploadedList.first.toString();
 
     // 2. Join Gradio queue for /answer_question (fn_index: 0)
+    final joinSw = Stopwatch()..start();
     final sessionHash =
         'va_${Random().nextInt(999999).toString().padLeft(6, '0')}';
     final joinRes = await _client
@@ -203,15 +210,18 @@ class HuggingFaceService {
           }),
         )
         .timeout(const Duration(seconds: 12));
+    joinSw.stop();
 
     if (joinRes.statusCode < 200 || joinRes.statusCode >= 300) {
       return HuggingFaceResult(
         success: false,
         text: 'Queue join failed (${joinRes.statusCode}): ${_truncate(joinRes.body)}',
+        latencyInfo: 'Up ${upSw.elapsedMilliseconds}ms | Join ${joinSw.elapsedMilliseconds}ms (err)',
       );
     }
 
     // 3. Read SSE stream from /queue/data until process_completed
+    final sseSw = Stopwatch()..start();
     final sseReq = http.Request(
       'GET',
       Uri.parse('$base/queue/data?session_hash=$sessionHash'),
@@ -260,10 +270,16 @@ class HuggingFaceService {
       }
     }
 
+    sseSw.stop();
+    totalSw.stop();
+    final timing =
+        'Up:${upSw.elapsedMilliseconds}ms | Q:${joinSw.elapsedMilliseconds}ms | Gen:${sseSw.elapsedMilliseconds}ms | ModelTotal:${totalSw.elapsedMilliseconds}ms';
+
     if (latestText.isEmpty) {
-      return const HuggingFaceResult(
+      return HuggingFaceResult(
         success: false,
         text: 'Moondream1 Space returned no description.',
+        latencyInfo: timing,
       );
     }
 
@@ -276,6 +292,7 @@ class HuggingFaceService {
       text: concise.isNotEmpty
           ? concise[0].toUpperCase() + concise.substring(1)
           : latestText,
+      latencyInfo: timing,
     );
   }
 

@@ -52,6 +52,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   String _statusText = 'Connecting...';
   String _descriptionText =
       'Waiting for camera frame. Scene will be described automatically.';
+  String _latencyText = '';
   int _packetCount = 0;
 
   Uint8List? _imageBytes;
@@ -289,16 +290,28 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     if (!mounted) return;
     setState(() {
       _descriptionText = result.text;
+      if (result.latencyInfo.isNotEmpty) {
+        _latencyText = result.latencyInfo;
+      }
     });
 
     _broadcastStateToParent(includeImage: true);
 
     if ((result.success || speakIfError) && _settings.speakAutomatically) {
+      final ttsSw = Stopwatch()..start();
       _isSpeaking = true;
       try {
         await _ttsService.speak(result.text);
       } finally {
         _isSpeaking = false;
+        ttsSw.stop();
+        if (mounted) {
+          setState(() {
+            _latencyText =
+                '${result.latencyInfo.isNotEmpty ? "${result.latencyInfo} | " : ""}TTS:${ttsSw.elapsedMilliseconds}ms';
+          });
+          debugPrint('[VISION LATENCY] $_latencyText');
+        }
       }
     }
 
@@ -721,6 +734,16 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                     height: 1.45,
                   ),
                 ),
+                if (_latencyText.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _latencyText,
+                    style: AppTheme.mono(
+                      fontSize: 11,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
