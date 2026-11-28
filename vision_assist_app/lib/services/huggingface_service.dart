@@ -51,9 +51,18 @@ class HuggingFaceService {
           );
           if (primary.success) return primary;
 
-          // If Moondream1 hit rate/ZeroGPU limit or returned empty, automatically fall back to Florence-2 Space
-          final fallback = await _callFlorence2Space(imageBytes: imageBytes);
-          if (fallback.success) return fallback;
+          // If Moondream1 hit rate/ZeroGPU limit or returned empty, try Florence-2 then BLIP-2
+          final f2 = await _callFlorence2Space(
+            imageBytes: imageBytes,
+            hfToken: settings.hfToken,
+          );
+          if (f2.success) return f2;
+
+          final b2 = await _callBlip2Space(
+            imageBytes: imageBytes,
+            hfToken: settings.hfToken,
+          );
+          if (b2.success) return b2;
           return primary;
         } catch (e) {
           if (e.toString().contains('SocketException') ||
@@ -64,10 +73,20 @@ class HuggingFaceService {
               authToken: authToken,
             );
           }
-          // Try Florence-2 Space before giving up
+          // Try Florence-2 then BLIP-2 before giving up
           try {
-            final fallback = await _callFlorence2Space(imageBytes: imageBytes);
-            if (fallback.success) return fallback;
+            final f2 = await _callFlorence2Space(
+              imageBytes: imageBytes,
+              hfToken: settings.hfToken,
+            );
+            if (f2.success) return f2;
+          } catch (_) {}
+          try {
+            final b2 = await _callBlip2Space(
+              imageBytes: imageBytes,
+              hfToken: settings.hfToken,
+            );
+            if (b2.success) return b2;
           } catch (_) {}
           rethrow;
         }
@@ -320,15 +339,21 @@ class HuggingFaceService {
     );
   }
 
-  /// Fallback Vision Space: prithivMLmods/Florence-2-Image-Caption (0.23B)
+  /// Fallback Vision Space #1: prithivMLmods/Florence-2-Image-Caption (0.23B)
   Future<HuggingFaceResult> _callFlorence2Space({
     required Uint8List imageBytes,
+    String hfToken = '',
   }) async {
     const base = 'https://prithivmlmods-florence-2-image-caption.hf.space/gradio_api';
+    final headers = <String, String>{};
+    if (hfToken.trim().isNotEmpty) {
+      headers['Authorization'] = 'Bearer ${hfToken.trim()}';
+    }
     final totalSw = Stopwatch()..start();
 
     final upSw = Stopwatch()..start();
     final uploadReq = http.MultipartRequest('POST', Uri.parse('$base/upload'));
+    uploadReq.headers.addAll(headers);
     uploadReq.files.add(
       http.MultipartFile.fromBytes('files', imageBytes, filename: 'frame.jpg'),
     );
@@ -354,7 +379,7 @@ class HuggingFaceService {
     final callRes = await _client
         .post(
           Uri.parse('$base/call/describe_image'),
-          headers: {'Content-Type': 'application/json'},
+          headers: {...headers, 'Content-Type': 'application/json'},
           body: jsonEncode({
             'data': [
               {
@@ -384,7 +409,7 @@ class HuggingFaceService {
 
     final genSw = Stopwatch()..start();
     final sseRes = await _client
-        .get(Uri.parse('$base/call/describe_image/$eventId'))
+        .get(Uri.parse('$base/call/describe_image/$eventId'), headers: headers)
         .timeout(const Duration(seconds: 25));
     genSw.stop();
     totalSw.stop();
@@ -420,6 +445,98 @@ class HuggingFaceService {
           : extracted,
       latencyInfo:
           'Florence2 Up:${upSw.elapsedMilliseconds}ms | Call:${callSw.elapsedMilliseconds}ms | Gen:${genSw.elapsedMilliseconds}ms | Total:${totalSw.elapsedMilliseconds}ms',
+    );
+  }
+
+  /// Fallback Vision Space #2: hysts/BLIP2
+  Future<HuggingFaceResult> _callBlip2Space({
+    required Uint8List imageBytes,
+    String hfToken = '',
+  }) async {
+    const base = 'https://hysts-blip2.hf.space/gradio_api';
+    final headers = <String, String>{};
+    if (hfToken.trim().isNotEmpty) {
+      headers['Authorization'] = 'Bearer ${hfToken.trim()}';
+    }
+    final totalSw = Stopwatch()..start();
+
+    final upSw = Stopwatch()..start();
+    final uploadReq = http.MultipartRequest('POST', Uri.parse('$base/upload'));
+    uploadReq.headers.addAll(headers);
+    uploadReq.files.add(
+      http.MultipartFile.fromBytes('files', imageBytes, filename: 'frame.jpg'),
+    );
+    final uploadStream =
+        await _client.send(uploadReq).timeout(const Duration(seconds: 12));
+    final uploadRes = await http.Response.fromStream(uploadStream);
+    upSw.stop();
+    if (uploadRes.statusCode < 200 || uploadRes.statusCode >= 300) {
+      return const HuggingFaceResult(success: false, text: 'BLIP2 upload failed.');
+    }
+    final uploadedList = jsonDecode(uploadRes.body) as List;
+    if (uploadedList.isEmpty) {
+      return const HuggingFaceResult(success: false, text: 'BLIP2 upload empty.');
+    }
+
+    final callSw = Stopwatch()..start();
+    final callRes = await _client
+        .post(
+          Uri.parse('$base/call/caption'),
+          headers: {...headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'data': [
+              {
+                'path': uploadedList.first.toString(),
+                'meta': {'_type': 'gradio.FileData'},
+              },
+              'Beam search',
+              1.0,
+              1.0,
+              1.5,
+              50,
+              1,
+              5,
+              0.9,
+            ],
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    callSw.stop();
+    if (callRes.statusCode < 200 || callRes.statusCode >= 300) {
+      return const HuggingFaceResult(success: false, text: 'BLIP2 call failed.');
+    }
+    final eventId = (jsonDecode(callRes.body) as Map<String, dynamic>)['event_id']
+        ?.toString();
+    if (eventId == null || eventId.isEmpty) {
+      return const HuggingFaceResult(success: false, text: 'BLIP2 no event_id.');
+    }
+
+    final genSw = Stopwatch()..start();
+    final sseRes = await _client
+        .get(Uri.parse('$base/call/caption/$eventId'), headers: headers)
+        .timeout(const Duration(seconds: 22));
+    genSw.stop();
+    totalSw.stop();
+
+    String extracted = '';
+    for (final line in const LineSplitter().convert(sseRes.body)) {
+      if (!line.startsWith('data:')) continue;
+      final payload = line.substring(5).trim();
+      try {
+        final decoded = jsonDecode(payload);
+        if (decoded is List && decoded.isNotEmpty) {
+          extracted = decoded.first.toString().trim();
+        }
+      } catch (_) {}
+    }
+    if (extracted.isEmpty) {
+      return const HuggingFaceResult(success: false, text: 'BLIP2 returned no description.');
+    }
+    return HuggingFaceResult(
+      success: true,
+      text: extracted[0].toUpperCase() + extracted.substring(1),
+      latencyInfo:
+          'BLIP2 Up:${upSw.elapsedMilliseconds}ms | Call:${callSw.elapsedMilliseconds}ms | Gen:${genSw.elapsedMilliseconds}ms | Total:${totalSw.elapsedMilliseconds}ms',
     );
   }
 
