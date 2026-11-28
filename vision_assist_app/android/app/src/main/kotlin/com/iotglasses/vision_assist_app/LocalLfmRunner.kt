@@ -154,22 +154,12 @@ class LocalLfmRunner(private val context: Context) {
                 val activeEngine = engineMutex.withLock {
                     if (engine == null) {
                         val path = modelFile().absolutePath
-                        val created = try {
-                            val gpuCfg = EngineConfig(
-                                modelPath = path,
-                                backend = Backend.CPU(),
-                                visionBackend = Backend.GPU()
-                            )
-                            Engine(gpuCfg).also { it.initialize() }
-                        } catch (_: Exception) {
-                            val cpuCfg = EngineConfig(
-                                modelPath = path,
-                                backend = Backend.CPU(),
-                                visionBackend = Backend.CPU()
-                            )
-                            Engine(cpuCfg).also { it.initialize() }
-                        }
-                        engine = created
+                        val cpuCfg = EngineConfig(
+                            modelPath = path,
+                            backend = Backend.CPU(),
+                            visionBackend = Backend.CPU()
+                        )
+                        engine = Engine(cpuCfg).also { it.initialize() }
                     }
                     engine!!
                 }
