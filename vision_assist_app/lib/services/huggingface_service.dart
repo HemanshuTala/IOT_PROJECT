@@ -22,7 +22,7 @@ class HuggingFaceService {
   HuggingFaceService({http.Client? client}) : _client = client ?? http.Client();
 
   static const _defaultPrompt =
-      'Describe what is in this image in one short sentence.';
+      'Describe what is directly in front of the camera in 1 short sentence, focusing on obstacles, objects, people, doors, or stairs.';
 
   Future<HuggingFaceResult> analyzeImage({
     required Uint8List imageBytes,

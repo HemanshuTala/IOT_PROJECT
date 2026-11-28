@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'models/app_settings.dart';
 import 'screens/auth_screen.dart';
 import 'screens/link_user_screen.dart';
@@ -7,7 +6,6 @@ import 'screens/parent_home_screen.dart';
 import 'screens/user_home_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
-import 'widgets/app_svgs.dart';
 
 void main() {
   runApp(const VisionAssistApp());
@@ -59,46 +57,14 @@ class _AppRootState extends State<AppRoot> {
 
   Widget _buildBody() {
     if (_loading) {
-      return Scaffold(
-        key: const ValueKey('loading'),
+      return const Scaffold(
+        key: ValueKey('loading'),
+        backgroundColor: AppColors.surface,
         body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.userAccentSoft,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColors.userAccentBorder),
-                ),
-                child: AppSvgs.smartGlassesHero(
-                  accent: AppColors.userAccent,
-                  size: 42,
-                ),
-              )
-                  .animate(onPlay: (c) => c.repeat(reverse: true))
-                  .scale(
-                    begin: const Offset(0.95, 0.95),
-                    end: const Offset(1.05, 1.05),
-                    duration: 900.ms,
-                  ),
-              const SizedBox(height: 16),
-              const Text(
-                'Vision Assist',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 14),
-              const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-            ],
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.2),
           ),
         ),
       );
@@ -145,9 +111,7 @@ class _AppRootState extends State<AppRoot> {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 350),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
+      duration: const Duration(milliseconds: 250),
       child: _buildBody(),
     );
   }

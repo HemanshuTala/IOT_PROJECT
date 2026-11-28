@@ -2,14 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/sensor_data.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_svgs.dart';
 import '../widgets/ui_components.dart';
 import 'link_user_screen.dart';
 
@@ -35,13 +33,11 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
 
   bool _isConnected = false;
   String _statusText = 'Connecting...';
-  String _latestCaption = 'Waiting for Moondream1 scene description...';
+  String _latestCaption = 'Waiting for scene description...';
   DateTime? _lastUpdated;
   Uint8List? _imageBytes;
   SensorData _sensor = const SensorData();
   String? _activeAlert;
-  List<Uint8List> _recentAlertImages = [];
-  String? _alertMapsUrl;
   final List<AlertEntry> _alertHistory = [];
 
   @override
@@ -83,29 +79,12 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
             ..clear()
             ..addAll(alerts.map((a) {
               final map = a as Map<String, dynamic>;
-              final loc = map['location'] as Map<String, dynamic>?;
-              final url = loc?['mapsUrl']?.toString();
-              final imgs = (map['recentImages'] as List? ?? [])
-                  .whereType<String>()
-                  .where((s) => s.isNotEmpty)
-                  .map((s) => base64Decode(s))
-                  .toList();
               return AlertEntry(
                 time: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
                     DateTime.now(),
                 message: map['message']?.toString() ?? 'Alert',
-                mapsUrl: (url != null && url.isNotEmpty) ? url : null,
-                images: imgs,
               );
             }));
-          if (_alertMapsUrl == null) {
-            for (final e in _alertHistory) {
-              if (e.mapsUrl != null && e.mapsUrl!.isNotEmpty) {
-                _alertMapsUrl = e.mapsUrl;
-                break;
-              }
-            }
-          }
         });
       }
     } catch (_) {}
@@ -115,7 +94,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
     _disconnect();
     setState(() {
       _isConnected = false;
-      _statusText = 'Connecting to live stream...';
+      _statusText = 'Connecting...';
     });
 
     try {
@@ -131,10 +110,10 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
 
       _channel = channel;
       final linkedName =
-          widget.session.account.linkedUser?.name ?? 'Child / User';
+          widget.session.account.linkedUser?.name ?? 'Child';
       setState(() {
         _isConnected = true;
-        _statusText = 'Connected to $linkedName';
+        _statusText = 'Monitoring $linkedName';
       });
 
       _subscription = _channel!.stream.listen(
@@ -146,20 +125,20 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
         onError: (err) {
           setState(() {
             _isConnected = false;
-            _statusText = 'Stream error: $err';
+            _statusText = 'Stream error';
           });
         },
         onDone: () {
           setState(() {
             _isConnected = false;
-            _statusText = 'Disconnected — Tap refresh';
+            _statusText = 'Disconnected';
           });
         },
       );
     } catch (e) {
       setState(() {
         _isConnected = false;
-        _statusText = 'Connection failed: $e';
+        _statusText = 'Connection failed';
       });
     }
   }
@@ -170,16 +149,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
       final caption = data['caption'] as String?;
       final sensorJson = data['sensor'] as Map<String, dynamic>?;
       final imgB64 = data['imageBase64'] as String?;
-      final recentRaw = data['recentImages'] as List?;
-      final locMap = data['location'] as Map<String, dynamic>?;
       final alertMsg = data['alertMessage'] as String?;
-
-      final parsedImgs = (recentRaw ?? [])
-          .whereType<String>()
-          .where((s) => s.isNotEmpty)
-          .map((s) => base64Decode(s))
-          .toList();
-      final parsedUrl = locMap?['mapsUrl']?.toString();
 
       setState(() {
         _lastUpdated = DateTime.now();
@@ -192,26 +162,13 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
         if (imgB64 != null && imgB64.isNotEmpty) {
           _imageBytes = base64Decode(imgB64);
         }
-        if (parsedImgs.isNotEmpty) {
-          _recentAlertImages = parsedImgs;
-        }
-        if (parsedUrl != null && parsedUrl.isNotEmpty) {
-          _alertMapsUrl = parsedUrl;
-        }
         if (alertMsg != null && alertMsg.isNotEmpty) {
           _activeAlert = alertMsg;
           HapticFeedback.heavyImpact();
           SystemSound.play(SystemSoundType.alert);
           _alertHistory.insert(
             0,
-            AlertEntry(
-              time: DateTime.now(),
-              message: alertMsg,
-              mapsUrl: (parsedUrl != null && parsedUrl.isNotEmpty)
-                  ? parsedUrl
-                  : _alertMapsUrl,
-              images: parsedImgs.isNotEmpty ? parsedImgs : _recentAlertImages,
-            ),
+            AlertEntry(time: DateTime.now(), message: alertMsg),
           );
           if (_alertHistory.length > 20) {
             _alertHistory.removeLast();
@@ -244,7 +201,6 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
     final linkedUser = widget.session.account.linkedUser;
     final parentName = widget.session.account.name;
     final childName = linkedUser?.name ?? 'Linked Child';
-    final childEmail = linkedUser?.email;
 
     return Scaffold(
       appBar: AppBar(
@@ -254,18 +210,18 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
           children: [
             const Text('Caregiver Monitor'),
             Text(
-              '$parentName  →  $childName',
+              '$parentName → $childName',
               style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.parentAccent,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.parentPrimary,
               ),
             ),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.link, size: 19),
+            icon: const Icon(LucideIcons.link, size: 18),
             tooltip: 'Change Linked User',
             onPressed: () {
               Navigator.of(context).push(
@@ -285,7 +241,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(LucideIcons.refreshCw, size: 19),
+            icon: const Icon(LucideIcons.refreshCw, size: 18),
             onPressed: () {
               _loadInitialStatus();
               _connect();
@@ -293,394 +249,224 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
             tooltip: 'Reconnect',
           ),
           IconButton(
-            icon: const Icon(LucideIcons.logOut, size: 19),
+            icon: const Icon(LucideIcons.logOut, size: 18),
             onPressed: widget.onLogout,
             tooltip: 'Logout',
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          // Parent ↔ Child Connection Card
-          SurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-            color: _isConnected
-                ? AppColors.parentAccentSoft
-                : AppColors.dangerSoft,
-            borderColor: _isConnected
-                ? AppColors.parentAccentBorder
-                : AppColors.dangerBorder,
-            borderRadius: 16,
+          if (_activeAlert != null) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.red,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    LucideIcons.triangleAlert,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _activeAlert!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _activeAlert = null),
+                    child: const Text(
+                      'Dismiss',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          // Live Camera Feed
+          CameraFeedBox(
+            imageBytes: _imageBytes,
+            isConnected: _isConnected,
+            emptyText: 'Waiting for live view from $childName',
+          ),
+          const SizedBox(height: 12),
+
+          // Connection Status Strip
+          CleanSection(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: StatusDot(
+                    active: _isConnected,
+                    activeColor: AppColors.parentPrimary,
+                    label: _statusText,
+                  ),
+                ),
+                if (_lastUpdated != null)
+                  Text(
+                    _formatTime(_lastUpdated!),
+                    style: AppTheme.mono(
+                      fontSize: 11.5,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Scene Description
+          CleanSection(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Scene Description',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _latestCaption,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    color: AppColors.ink,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Telemetry
+          CleanSection(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    LivePulseBadge(
-                      active: _isConnected,
-                      label: _isConnected ? 'LINKED & LIVE' : 'OFFLINE',
-                      activeColor: AppColors.parentAccent,
-                      inactiveColor: AppColors.danger,
-                    ),
-                    if (_lastUpdated != null)
-                      Text(
-                        'Updated ${_formatTime(_lastUpdated!)}',
-                        style: AppTheme.mono(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(
-                      LucideIcons.heartHandshake,
-                      size: 16,
-                      color: AppColors.parentAccent,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '$parentName connected with $childName',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                          color: AppColors.textPrimary,
-                        ),
+                    const Text(
+                      'Glasses Telemetry',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.inkSecondary,
                       ),
                     ),
-                    if (childEmail != null && childEmail.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.parentAccentBorder),
-                        ),
-                        child: Text(
-                          childEmail,
-                          style: AppTheme.mono(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.parentAccent,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _statusText,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ).animate().fadeIn(duration: 280.ms).slideY(begin: 0.04, end: 0),
-
-          if (_activeAlert != null) ...[
-            const SizedBox(height: 12),
-            EmergencyAlertBanner(
-              message: _activeAlert!,
-              onDismiss: () => setState(() => _activeAlert = null),
-            ),
-          ],
-
-          if (_alertMapsUrl != null && _alertMapsUrl!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            InkWell(
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: _alertMapsUrl!));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Location link copied!')),
-                );
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(LucideIcons.mapPin,
-                        size: 18, color: Color(0xFF2563EB)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Last Known Location (Tap to copy Maps link)',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E3A8A),
-                            ),
-                          ),
-                          Text(
-                            _alertMapsUrl!,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF2563EB),
-                              decoration: TextDecoration.underline,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(LucideIcons.copy,
-                        size: 16, color: Color(0xFF2563EB)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 12),
-
-          // Live Camera Feed
-          CameraViewport(
-            imageBytes: _imageBytes,
-            isConnected: _isConnected,
-            emptyLabel: 'Waiting for live view from $childName...',
-          ).animate().fadeIn(delay: 80.ms, duration: 300.ms),
-          const SizedBox(height: 12),
-
-          // Moondream1 Scene Description
-          SurfaceCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionHeader(
-                  icon: LucideIcons.sparkles,
-                  title: 'Moondream1 Scene Description',
-                  iconColor: AppColors.parentAccent,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _latestCaption,
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
-          ).animate().fadeIn(delay: 140.ms, duration: 300.ms).slideY(begin: 0.04, end: 0),
-          const SizedBox(height: 12),
-
-          // Glasses Telemetry
-          SurfaceCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionHeader(
-                  icon: LucideIcons.activity,
-                  title: 'Glasses Telemetry (MPU6050)',
-                  iconColor: AppColors.parentAccent,
-                  trailing: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _sensor.btn
-                          ? AppColors.parentAccent
-                          : AppColors.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: _sensor.btn
-                            ? AppColors.parentAccent
-                            : AppColors.border,
-                      ),
-                    ),
-                    child: Text(
-                      _sensor.btn ? 'BTN PRESSED' : 'BTN IDLE',
+                    Text(
+                      _sensor.btn ? 'BTN: Pressed' : 'BTN: Idle',
                       style: AppTheme.mono(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                         color: _sensor.btn
-                            ? Colors.white
-                            : AppColors.textSecondary,
+                            ? AppColors.parentPrimary
+                            : AppColors.inkSecondary,
                       ),
                     ),
-                  ),
+                  ],
                 ),
                 const SizedBox(height: 14),
-                TelemetryGrid(sensor: _sensor),
+                SensorReadoutTable(sensor: _sensor),
               ],
             ),
-          ).animate().fadeIn(delay: 190.ms, duration: 300.ms).slideY(begin: 0.04, end: 0),
+          ),
           const SizedBox(height: 12),
 
           // Alert History
-          SurfaceCard(
+          CleanSection(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeader(
-                  icon: LucideIcons.bellRing,
-                  title: 'Alert History',
-                  iconColor: AppColors.danger,
-                  trailing: Text(
-                    '${_alertHistory.length}',
-                    style: AppTheme.mono(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textMuted,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Alert History',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.inkSecondary,
+                      ),
                     ),
-                  ),
+                    Text(
+                      '${_alertHistory.length}',
+                      style: AppTheme.mono(
+                        fontSize: 12,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 if (_alertHistory.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    alignment: Alignment.center,
-                    child: Column(
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'No alerts recorded yet.',
+                      style: TextStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  )
+                else
+                  for (var i = 0; i < _alertHistory.length; i++) ...[
+                    if (i > 0) const Divider(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AppSvgs.shieldSafe(
-                          accent: AppColors.parentAccent,
-                          size: 42,
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(
+                            LucideIcons.triangleAlert,
+                            size: 15,
+                            color: AppColors.red,
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'No alerts recorded yet.',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 13,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _alertHistory[i].message,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _formatTime(_alertHistory[i].time),
+                          style: AppTheme.mono(
+                            fontSize: 11.5,
+                            color: AppColors.inkMuted,
                           ),
                         ),
                       ],
                     ),
-                  )
-                else
-                  for (final alert in _alertHistory)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Container(
-                        padding: const EdgeInsets.all(11),
-                        decoration: BoxDecoration(
-                          color: AppColors.dangerSoft,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.dangerBorder),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(
-                                  LucideIcons.triangleAlert,
-                                  size: 16,
-                                  color: AppColors.danger,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        alert.message,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        _formatTime(alert.time),
-                                        style: AppTheme.mono(
-                                          fontSize: 11,
-                                          color: AppColors.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (alert.mapsUrl != null &&
-                                alert.mapsUrl!.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              InkWell(
-                                onTap: () {
-                                  Clipboard.setData(
-                                      ClipboardData(text: alert.mapsUrl!));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content:
-                                            Text('Event location copied!')),
-                                  );
-                                },
-                                child: Row(
-                                  children: [
-                                    const Icon(LucideIcons.mapPin,
-                                        size: 13, color: Color(0xFF2563EB)),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        alert.mapsUrl!,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: Color(0xFF2563EB),
-                                          decoration: TextDecoration.underline,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            if (alert.images.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                height: 74,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: alert.images.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(width: 6),
-                                  itemBuilder: (_, idx) => ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Image.memory(
-                                      alert.images[idx],
-                                      width: 94,
-                                      height: 74,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
+                  ],
               ],
             ),
-          ).animate().fadeIn(delay: 240.ms, duration: 300.ms).slideY(begin: 0.04, end: 0),
+          ),
         ],
       ),
     );

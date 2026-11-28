@@ -4,136 +4,114 @@ import 'package:google_fonts/google_fonts.dart';
 class AppColors {
   AppColors._();
 
-  static const Color canvas = Color(0xFFF8FAFC);
+  static const Color bg = Color(0xFFF7F8FA);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceSubtle = Color(0xFFF1F5F9);
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color borderStrong = Color(0xFFCBD5E1);
+  static const Color surfaceMuted = Color(0xFFF1F3F5);
+  static const Color divider = Color(0xFFE5E7EB);
 
-  static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF475569);
-  static const Color textMuted = Color(0xFF64748B);
+  static const Color ink = Color(0xFF111827);
+  static const Color inkSecondary = Color(0xFF4B5563);
+  static const Color inkMuted = Color(0xFF9CA3AF);
 
-  // Role Accents
-  static const Color userAccent = Color(0xFF2563EB);
-  static const Color userAccentDark = Color(0xFF1D4ED8);
-  static const Color userAccentSoft = Color(0xFFEFF6FF);
-  static const Color userAccentBorder = Color(0xFFBFDBFE);
+  static const Color primary = Color(0xFF2563EB);
+  static const Color parentPrimary = Color(0xFF0F766E);
 
-  static const Color parentAccent = Color(0xFF0F766E);
-  static const Color parentAccentDark = Color(0xFF115E59);
-  static const Color parentAccentSoft = Color(0xFFF0FDFA);
-  static const Color parentAccentBorder = Color(0xFF99F6E4);
-
-  // Semantic Status
-  static const Color success = Color(0xFF059669);
-  static const Color successSoft = Color(0xFFECFDF5);
-  static const Color successBorder = Color(0xFFA7F3D0);
-
-  static const Color warning = Color(0xFFD97706);
-  static const Color warningSoft = Color(0xFFFFFBEB);
-  static const Color warningBorder = Color(0xFFFDE68A);
-
-  static const Color danger = Color(0xFFDC2626);
-  static const Color dangerDark = Color(0xFFB91C1C);
-  static const Color dangerSoft = Color(0xFFFEF2F2);
-  static const Color dangerBorder = Color(0xFFFECACA);
+  static const Color green = Color(0xFF16A34A);
+  static const Color amber = Color(0xFFD97706);
+  static const Color red = Color(0xFFDC2626);
 }
 
 class AppTheme {
   AppTheme._();
 
   static TextStyle mono({
-    double fontSize = 12,
+    double fontSize = 12.5,
     FontWeight fontWeight = FontWeight.w500,
     Color? color,
-    double? letterSpacing,
   }) {
     return GoogleFonts.jetBrainsMono(
       fontSize: fontSize,
       fontWeight: fontWeight,
-      color: color ?? AppColors.textPrimary,
-      letterSpacing: letterSpacing,
+      color: color ?? AppColors.ink,
     );
   }
 
   static ThemeData get lightTheme {
-    final baseTextTheme = GoogleFonts.plusJakartaSansTextTheme();
+    final textTheme = GoogleFonts.interTextTheme();
 
     return ThemeData(
       useMaterial3: true,
-      scaffoldBackgroundColor: AppColors.canvas,
+      scaffoldBackgroundColor: AppColors.bg,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.userAccent,
+        seedColor: AppColors.primary,
         brightness: Brightness.light,
         surface: AppColors.surface,
       ),
-      textTheme: baseTextTheme.apply(
-        bodyColor: AppColors.textPrimary,
-        displayColor: AppColors.textPrimary,
+      textTheme: textTheme.apply(
+        bodyColor: AppColors.ink,
+        displayColor: AppColors.ink,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.canvas,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.ink,
         elevation: 0,
-        scrolledUnderElevation: 0,
+        scrolledUnderElevation: 0.5,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
+        titleTextStyle: GoogleFonts.inter(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ink,
           letterSpacing: -0.3,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
-        labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 14),
+        labelStyle:
+            const TextStyle(color: AppColors.inkSecondary, fontSize: 13.5),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.divider),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.divider),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.userAccent, width: 1.6),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.danger),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
           ),
-          textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 15,
+          textStyle: GoogleFonts.inter(
+            fontSize: 14.5,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
           ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        contentTextStyle: GoogleFonts.plusJakartaSans(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        contentTextStyle: GoogleFonts.inter(
           fontSize: 13,
           fontWeight: FontWeight.w500,
           color: Colors.white,
         ),
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.border,
+        color: AppColors.divider,
         thickness: 1,
+        space: 1,
       ),
     );
   }

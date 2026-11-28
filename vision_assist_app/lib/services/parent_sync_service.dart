@@ -92,25 +92,6 @@ class ParentSyncService {
 
     final encodedRecent = recentImages.map((b) => base64Encode(b)).toList();
 
-    if (_channel != null && isConnected) {
-      try {
-        _channel?.sink.add(jsonEncode({
-          'type': 'alert',
-          'timestamp': DateTime.now().toIso8601String(),
-          'caption': caption,
-          'sensor': sensor.toJson(),
-          'imageBase64': ?imageBytes != null ? base64Encode(imageBytes) : null,
-          if (encodedRecent.isNotEmpty) 'recentImages': encodedRecent,
-          'location': ?location,
-          'alertMessage': alertMessage,
-          if (emergencyPhone.trim().isNotEmpty)
-            'emergencyPhone': emergencyPhone.trim(),
-        }));
-      } catch (_) {
-        isConnected = false;
-      }
-    }
-
     if (_backendUrl.isEmpty || _authToken.isEmpty) return false;
     try {
       final res = await http
@@ -132,7 +113,7 @@ class ParentSyncService {
                 'emergencyPhone': emergencyPhone.trim(),
             }),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 12));
       return res.statusCode >= 200 && res.statusCode < 300;
     } catch (_) {
       return isConnected;

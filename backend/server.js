@@ -505,7 +505,7 @@ app.post('/api/vision/describe', authMiddleware, async (req, res) => {
   try {
     const {
       imageBase64,
-      prompt = 'Describe what is in this image in one short sentence.',
+      prompt = 'Describe what is directly in front of the camera in 1 short sentence, focusing on obstacles, objects, people, doors, or stairs.',
     } = req.body;
 
     if (!imageBase64) {

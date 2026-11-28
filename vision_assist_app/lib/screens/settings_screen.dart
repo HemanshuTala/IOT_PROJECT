@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../models/app_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_components.dart';
@@ -69,46 +67,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(context).pop(updated);
   }
 
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.inkSecondary,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton.icon(
-              onPressed: _save,
-              icon: const Icon(LucideIcons.check, size: 17),
-              label: const Text(
-                'Save',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+          TextButton(
+            onPressed: _save,
+            child: const Text(
+              'Save',
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          // Connections Section
-          SurfaceCard(
+          _sectionLabel('Connections'),
+          CleanSection(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeader(
-                  icon: LucideIcons.server,
-                  title: 'Connections & Emergency',
-                  iconColor: AppColors.userAccent,
-                ),
-                const SizedBox(height: 14),
                 TextField(
                   controller: _backendUrlCtrl,
                   style: AppTheme.mono(fontSize: 13),
                   decoration: const InputDecoration(
                     labelText: 'Backend Server URL',
                     hintText: 'http://localhost:5000',
-                    prefixIcon: Icon(LucideIcons.globe, size: 17),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -118,7 +118,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   decoration: const InputDecoration(
                     labelText: 'ESP32-CAM WebSocket URL',
                     hintText: 'ws://192.168.4.1:81',
-                    prefixIcon: Icon(LucideIcons.wifi, size: 17),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -127,34 +126,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   keyboardType: TextInputType.phone,
                   style: AppTheme.mono(fontSize: 13),
                   decoration: const InputDecoration(
-                    labelText: 'Parent / Emergency Phone (Twilio SMS)',
+                    labelText: 'Emergency Phone (Twilio SMS)',
                     hintText: '+919876543210',
-                    prefixIcon: Icon(LucideIcons.phone, size: 17),
                   ),
                 ),
               ],
             ),
-          ).animate().fadeIn(duration: 260.ms).slideY(begin: 0.04, end: 0),
-          const SizedBox(height: 14),
+          ),
+          const SizedBox(height: 20),
 
-          // Vision AI Section
-          SurfaceCard(
+          _sectionLabel('Moondream1 Vision Model'),
+          CleanSection(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeader(
-                  icon: LucideIcons.sparkles,
-                  title: 'Moondream1 Vision Model',
-                  iconColor: AppColors.parentAccent,
-                ),
-                const SizedBox(height: 14),
                 DropdownButtonFormField<HfEndpointMode>(
                   initialValue: _hfMode,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Inference Mode',
-                    prefixIcon: Icon(LucideIcons.cpu, size: 17),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Inference Mode'),
                   items: const [
                     DropdownMenuItem(
                       value: HfEndpointMode.moondreamSpace,
@@ -197,7 +185,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     labelText: 'Model / Space URL',
                     hintText:
                         'https://router.huggingface.co/hf-inference/models/vikhyatk/moondream1',
-                    prefixIcon: Icon(LucideIcons.link, size: 17),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -208,42 +195,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Hugging Face Token (optional)',
                     hintText: 'hf_...',
-                    prefixIcon: Icon(LucideIcons.keyRound, size: 17),
                   ),
                 ),
               ],
             ),
-          ).animate().fadeIn(delay: 70.ms, duration: 280.ms).slideY(begin: 0.04, end: 0),
-          const SizedBox(height: 14),
+          ),
+          const SizedBox(height: 20),
 
-          // Voice & Auto-Describe Section
-          SurfaceCard(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          _sectionLabel('Voice & Auto-Describe'),
+          CleanSection(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeader(
-                  icon: LucideIcons.volume2,
-                  title: 'Voice & Auto-Describe',
-                  iconColor: AppColors.userAccent,
-                ),
-                const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Speak Descriptions Automatically',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text(
-                    'Read scene descriptions aloud using TTS',
-                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 14),
                   ),
                   value: _speakAuto,
                   onChanged: (v) => setState(() => _speakAuto = v),
                 ),
-                const Divider(height: 8),
+                const Divider(),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -252,17 +227,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           const Text(
                             'Speech Rate',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: TextStyle(fontSize: 14),
                           ),
                           Text(
                             '${_speechRate.toStringAsFixed(2)}x',
                             style: AppTheme.mono(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.userAccent,
+                              fontSize: 12.5,
+                              color: AppColors.inkSecondary,
                             ),
                           ),
                         ],
@@ -277,77 +248,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const Divider(height: 8),
+                const Divider(),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Auto-Describe Periodically',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text(
-                    'Continuously analyze new camera frames',
-                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 14),
                   ),
                   value: _autoDescribe,
                   onChanged: (v) => setState(() => _autoDescribe = v),
                 ),
                 AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
+                  duration: const Duration(milliseconds: 180),
                   child: _autoDescribe
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text(
-                                    'Describe Interval',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Divider(),
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Describe Interval',
+                                  style: TextStyle(fontSize: 14),
+                                ),
+                                Text(
+                                  '$_autoInterval sec',
+                                  style: AppTheme.mono(
+                                    fontSize: 12.5,
+                                    color: AppColors.inkSecondary,
                                   ),
-                                  Text(
-                                    '$_autoInterval sec',
-                                    style: AppTheme.mono(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.userAccent,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Slider(
-                                min: 2,
-                                max: 20,
-                                divisions: 18,
-                                value: _autoInterval.toDouble(),
-                                onChanged: (v) =>
-                                    setState(() => _autoInterval = v.round()),
-                              ),
-                            ],
-                          ),
+                                ),
+                              ],
+                            ),
+                            Slider(
+                              min: 2,
+                              max: 20,
+                              divisions: 18,
+                              value: _autoInterval.toDouble(),
+                              onChanged: (v) =>
+                                  setState(() => _autoInterval = v.round()),
+                            ),
+                          ],
                         )
                       : const SizedBox.shrink(),
                 ),
               ],
             ),
-          ).animate().fadeIn(delay: 140.ms, duration: 280.ms).slideY(begin: 0.04, end: 0),
+          ),
           const SizedBox(height: 20),
 
-          FilledButton.icon(
+          FilledButton(
             onPressed: _save,
-            icon: const Icon(LucideIcons.save, size: 18),
-            label: const Text('Save Settings'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.userAccent,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-          ).animate().fadeIn(delay: 200.ms, duration: 280.ms),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Save Settings'),
+          ),
         ],
       ),
     );
