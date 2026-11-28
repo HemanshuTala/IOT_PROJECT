@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/sensor_data.dart';
 import '../services/auth_service.dart';
@@ -38,6 +39,9 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
   Uint8List? _imageBytes;
   SensorData _sensor = const SensorData();
   String? _activeAlert;
+  List<Uint8List> _activeAlertImages = const [];
+  String? _activeAlertMapsUrl;
+  List<Uint8List> _latestEventImages = const [];
   final List<AlertEntry> _alertHistory = [];
 
   @override
@@ -74,17 +78,51 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 (state['imageBase64'] as String).isNotEmpty) {
               _imageBytes = base64Decode(state['imageBase64'] as String);
             }
+            if (state['recentImages'] is List) {
+              final decoded = <Uint8List>[];
+              for (final item in (state['recentImages'] as List)) {
+                if (item is String && item.isNotEmpty) {
+                  try {
+                    decoded.add(base64Decode(item));
+                  } catch (_) {}
+                }
+              }
+              if (decoded.isNotEmpty) {
+                _latestEventImages = decoded;
+              }
+            }
           }
           _alertHistory
             ..clear()
             ..addAll(alerts.map((a) {
               final map = a as Map<String, dynamic>;
+              final rawImages = (map['recentImages'] as List?) ?? const [];
+              final decodedImages = <Uint8List>[];
+              for (final item in rawImages) {
+                if (item is String && item.isNotEmpty) {
+                  try {
+                    decodedImages.add(base64Decode(item));
+                  } catch (_) {}
+                }
+              }
+              final loc = map['location'] as Map<String, dynamic>?;
+              final mapsUrl = loc?['mapsUrl']?.toString();
               return AlertEntry(
                 time: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
                     DateTime.now(),
                 message: map['message']?.toString() ?? 'Alert',
+                mapsUrl: (mapsUrl != null && mapsUrl.isNotEmpty) ? mapsUrl : null,
+                images: decodedImages,
               );
             }));
+          if (_latestEventImages.isEmpty) {
+            for (final entry in _alertHistory) {
+              if (entry.images.isNotEmpty) {
+                _latestEventImages = entry.images;
+                break;
+              }
+            }
+          }
         });
       }
     } catch (_) {}
@@ -162,12 +200,38 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
           _imageBytes = base64Decode(imgB64);
         }
         if (alertMsg != null && alertMsg.isNotEmpty) {
+          final rawRecent = (data['recentImages'] as List?) ?? const [];
+          final decodedImages = <Uint8List>[];
+          for (final item in rawRecent) {
+            if (item is String && item.isNotEmpty) {
+              try {
+                decodedImages.add(base64Decode(item));
+              } catch (_) {}
+            }
+          }
+          if (decodedImages.isEmpty && _imageBytes != null) {
+            decodedImages.add(_imageBytes!);
+          }
+          final loc = data['location'] as Map<String, dynamic>?;
+          final mapsUrl = loc?['mapsUrl']?.toString();
+
           _activeAlert = alertMsg;
+          _activeAlertImages = decodedImages;
+          if (decodedImages.isNotEmpty) {
+            _latestEventImages = decodedImages;
+          }
+          _activeAlertMapsUrl =
+              (mapsUrl != null && mapsUrl.isNotEmpty) ? mapsUrl : null;
           HapticFeedback.heavyImpact();
           SystemSound.play(SystemSoundType.alert);
           _alertHistory.insert(
             0,
-            AlertEntry(time: DateTime.now(), message: alertMsg),
+            AlertEntry(
+              time: DateTime.now(),
+              message: alertMsg,
+              mapsUrl: _activeAlertMapsUrl,
+              images: decodedImages,
+            ),
           );
           if (_alertHistory.length > 20) {
             _alertHistory.removeLast();
@@ -193,6 +257,124 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
     final m = dt.minute.toString().padLeft(2, '0');
     final s = dt.second.toString().padLeft(2, '0');
     return '$h:$m:$s';
+  }
+
+  Future<void> _openMapsUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      await launchUrl(uri, mode: LaunchMode.platformDefault);
+    }
+  }
+
+  void _openPhotoViewer(List<Uint8List> images, int initialIndex) {
+    if (images.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        var current = initialIndex;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => Dialog(
+            backgroundColor: const Color(0xFF0B0F19),
+            insetPadding: const EdgeInsets.all(16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Event Photo ${current + 1} of ${images.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(LucideIcons.x, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: 300,
+                  child: PageView.builder(
+                    controller: PageController(initialPage: initialIndex),
+                    itemCount: images.length,
+                    onPageChanged: (idx) => setDialogState(() => current = idx),
+                    itemBuilder: (_, idx) => InteractiveViewer(
+                      child: Image.memory(images[idx], fit: BoxFit.contain),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPhotoStrip(List<Uint8List> images) {
+    if (images.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+        height: 76,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: images.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, idx) => GestureDetector(
+            onTap: () => _openPhotoViewer(images, idx),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Stack(
+                children: [
+                  Image.memory(
+                    images[idx],
+                    width: 96,
+                    height: 76,
+                    fit: BoxFit.cover,
+                  ),
+                  Positioned(
+                    right: 4,
+                    bottom: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${idx + 1}',
+                        style: AppTheme.mono(
+                          fontSize: 10,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -264,31 +446,82 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 color: AppColors.red,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    LucideIcons.triangleAlert,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _activeAlert!,
-                      style: const TextStyle(
+                  Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.triangleAlert,
                         color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13.5,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _activeAlert!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _activeAlert = null;
+                          _activeAlertImages = const [];
+                          _activeAlertMapsUrl = null;
+                        }),
+                        child: const Text(
+                          'Dismiss',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_activeAlertMapsUrl != null) ...[
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () => _openMapsUrl(_activeAlertMapsUrl!),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.mapPin,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'Open in Google Maps',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(width: 4),
+                            Icon(
+                              LucideIcons.externalLink,
+                              size: 12,
+                              color: Colors.white70,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() => _activeAlert = null),
-                    child: const Text(
-                      'Dismiss',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
+                  ],
+                  _buildPhotoStrip(_activeAlertImages),
                 ],
               ),
             ),
@@ -350,6 +583,40 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
             ),
           ),
           const SizedBox(height: 14),
+
+          // Last Event Captures (up to 5 frames)
+          if (_latestEventImages.isNotEmpty) ...[
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Last Event Frames',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkSecondary,
+                        ),
+                      ),
+                      Text(
+                        '${_latestEventImages.length} photos',
+                        style: AppTheme.mono(
+                          fontSize: 11.5,
+                          color: AppColors.parentPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  _buildPhotoStrip(_latestEventImages),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
 
           // Telemetry
           AppCard(
@@ -437,36 +704,79 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                   )
                 else
                   for (var i = 0; i < _alertHistory.length; i++) ...[
-                    if (i > 0) const Divider(height: 16),
-                    Row(
+                    if (i > 0) const Divider(height: 20),
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 2),
-                          child: Icon(
-                            LucideIcons.triangleAlert,
-                            size: 15,
-                            color: AppColors.red,
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(
+                                LucideIcons.triangleAlert,
+                                size: 15,
+                                color: AppColors.red,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _alertHistory[i].message,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _formatTime(_alertHistory[i].time),
+                              style: AppTheme.mono(
+                                fontSize: 11.5,
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _alertHistory[i].message,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              color: AppColors.ink,
+                        if (_alertHistory[i].mapsUrl != null) ...[
+                          const SizedBox(height: 6),
+                          GestureDetector(
+                            onTap: () =>
+                                _openMapsUrl(_alertHistory[i].mapsUrl!),
+                            child: const Row(
+                              children: [
+                                SizedBox(width: 25),
+                                Icon(
+                                  LucideIcons.mapPin,
+                                  size: 13,
+                                  color: AppColors.parentPrimary,
+                                ),
+                                SizedBox(width: 5),
+                                Text(
+                                  'Open in Google Maps',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.parentPrimary,
+                                  ),
+                                ),
+                                SizedBox(width: 4),
+                                Icon(
+                                  LucideIcons.externalLink,
+                                  size: 12,
+                                  color: AppColors.parentPrimary,
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _formatTime(_alertHistory[i].time),
-                          style: AppTheme.mono(
-                            fontSize: 11.5,
-                            color: AppColors.inkMuted,
+                        ],
+                        if (_alertHistory[i].images.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 25),
+                            child: _buildPhotoStrip(_alertHistory[i].images),
                           ),
-                        ),
                       ],
                     ),
                   ],

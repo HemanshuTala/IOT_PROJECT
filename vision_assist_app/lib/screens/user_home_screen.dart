@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:permission_handler/permission_handler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/app_settings.dart';
@@ -82,6 +83,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       authToken: widget.session.token,
     );
     _configureTimers();
+    await Permission.phone.request();
     _getQuickLocation();
     _fetchLinkedParentPhone();
     await _connect();
@@ -115,7 +117,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   void _onImageReceived(Uint8List bytes) {
     final now = DateTime.now();
-    if (now.difference(_lastFrameBuffered) >= const Duration(milliseconds: 700)) {
+    if (now.difference(_lastFrameBuffered) >= const Duration(milliseconds: 250)) {
       _lastFrameBuffered = now;
       _recentFrames.add(bytes);
       if (_recentFrames.length > 5) {
@@ -394,16 +396,37 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   }
 
   Future<void> _callParentDirectly() async {
+    if (_linkedParentPhone.isEmpty) {
+      await _fetchLinkedParentPhone();
+    }
     final raw = _linkedParentPhone.isNotEmpty
         ? _linkedParentPhone
         : _settings.emergencyPhone.trim();
     final digits = raw.replaceAll(RegExp(r'[\s\-()]'), '');
-    if (digits.isEmpty) return;
+    if (digits.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No linked Parent phone number found.')),
+        );
+      }
+      return;
+    }
     final phone = digits.startsWith('+')
         ? digits
         : (digits.length == 10 ? '+91$digits' : '+$digits');
     try {
-      await FlutterPhoneDirectCaller.callNumber(phone);
+      if (!await Permission.phone.isGranted) {
+        await Permission.phone.request();
+      }
+      final called = await FlutterPhoneDirectCaller.callNumber(phone);
+      if (called != true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.red,
+            content: Text('Allow Phone permission in Settings to call $phone'),
+          ),
+        );
+      }
     } catch (_) {}
   }
 
