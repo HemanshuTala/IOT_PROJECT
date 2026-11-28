@@ -150,6 +150,7 @@ async function sendTwilioAlert(user, alertMessage, overridePhone = '', location 
     'Message[0]': `${safeText}.${safeScene}${locSpeech} Open the Vision Assist Parent app for the Google Maps link and last 4 camera photos.`,
   }).toString()}`;
 
+  const results = [];
   for (const to of targets) {
     try {
       let smsRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
@@ -174,8 +175,10 @@ async function sendTwilioAlert(user, alertMessage, overridePhone = '', location 
         smsText = await smsRes.text();
       }
       console.log(`[Twilio SMS -> ${to}] ${smsRes.status}: ${smsText.slice(0, 140)}`);
+      results.push({ to, type: 'sms', status: smsRes.status });
     } catch (err) {
       console.error(`[Twilio SMS -> ${to}] Error:`, err.message);
+      results.push({ to, type: 'sms', error: err.message });
     }
 
     try {
@@ -189,10 +192,13 @@ async function sendTwilioAlert(user, alertMessage, overridePhone = '', location 
       });
       const callText = await callRes.text();
       console.log(`[Twilio CALL -> ${to}] ${callRes.status}: ${callText.slice(0, 140)}`);
+      results.push({ to, type: 'call', status: callRes.status });
     } catch (err) {
       console.error(`[Twilio CALL -> ${to}] Error:`, err.message);
+      results.push({ to, type: 'call', error: err.message });
     }
   }
+  return results;
 }
 
 function extractTextFromHf(data) {
@@ -381,9 +387,9 @@ app.post('/api/user/alert', authMiddleware, async (req, res) => {
       alertMessage,
     });
 
-    sendTwilioAlert(req.user, alertMessage, emergencyPhone || '', location || null, updated.caption || '').catch(() => {});
+    const twilio = await sendTwilioAlert(req.user, alertMessage, emergencyPhone || '', location || null, updated.caption || '').catch((e) => [{ error: e.message }]);
 
-    res.status(201).json({ ok: true, alert: savedAlert });
+    res.status(201).json({ ok: true, alert: savedAlert, twilio });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
