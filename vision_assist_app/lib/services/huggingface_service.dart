@@ -162,7 +162,7 @@ class HuggingFaceService {
       ),
     );
     final uploadStream =
-        await _client.send(uploadReq).timeout(const Duration(seconds: 20));
+        await _client.send(uploadReq).timeout(const Duration(seconds: 12));
     final uploadRes = await http.Response.fromStream(uploadStream);
     if (uploadRes.statusCode < 200 || uploadRes.statusCode >= 300) {
       return HuggingFaceResult(
@@ -201,7 +201,7 @@ class HuggingFaceService {
             'session_hash': sessionHash,
           }),
         )
-        .timeout(const Duration(seconds: 20));
+        .timeout(const Duration(seconds: 12));
 
     if (joinRes.statusCode < 200 || joinRes.statusCode >= 300) {
       return HuggingFaceResult(
@@ -217,7 +217,7 @@ class HuggingFaceService {
     );
     sseReq.headers.addAll(headers);
     final sseStream =
-        await _client.send(sseReq).timeout(const Duration(seconds: 45));
+        await _client.send(sseReq).timeout(const Duration(seconds: 20));
 
     String latestText = '';
     await for (final chunk
@@ -255,7 +255,16 @@ class HuggingFaceService {
       );
     }
 
-    return HuggingFaceResult(success: true, text: latestText);
+    // Trim verbose boilerplate so TTS gets straight to the point
+    final concise = latestText
+        .replaceFirst(RegExp(r'^(In the image,?\s*|The image shows\s*|This image shows\s*)', caseSensitive: false), '')
+        .trim();
+    return HuggingFaceResult(
+      success: true,
+      text: concise.isNotEmpty
+          ? concise[0].toUpperCase() + concise.substring(1)
+          : latestText,
+    );
   }
 
   Future<HuggingFaceResult> _callBackendMoondream({

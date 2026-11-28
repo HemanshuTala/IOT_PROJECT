@@ -47,7 +47,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   bool _isConnected = false;
   bool _isAnalyzing = false;
   bool _isSpeaking = false;
-  bool _isSendingAlert = false;
   bool _hasNewFrame = false;
   String _statusText = 'Connecting...';
   String _descriptionText =
@@ -196,7 +195,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         onError: (error) {
           setState(() {
             _isConnected = false;
-            _statusText = 'Stream error: $error';
+            _statusText = 'Stream error';
           });
         },
         onDone: () {
@@ -338,77 +337,65 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   }
 
   Future<void> _triggerSos({required String source}) async {
-    if (_isSendingAlert) return;
-    _isSendingAlert = true;
-    try {
-      final msg = 'SOS ALERT ($source): User needs immediate help!';
-      unawaited(_speakEmergency('SOS alert sent to parent.'));
-      final location = _cachedLocation ?? await _getQuickLocation();
-      final frames = List<Uint8List>.from(_recentFrames);
-      if (frames.isEmpty && _imageBytes != null) frames.add(_imageBytes!);
+    final msg = 'SOS ALERT ($source): User needs immediate help!';
+    _speakEmergency('SOS alert sent to parent.');
+    final location = await _getQuickLocation();
+    final frames = List<Uint8List>.from(_recentFrames);
+    if (frames.isEmpty && _imageBytes != null) frames.add(_imageBytes!);
 
-      final ok = await _parentSync.sendAlertReliable(
-        sensor: _sensorData,
-        caption: _descriptionText,
-        imageBytes: _imageBytes,
-        recentImages: frames,
-        location: location,
-        alertMessage: msg,
-        emergencyPhone: _settings.emergencyPhone,
-      );
-      if (!mounted) return;
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: ok ? AppColors.red : AppColors.amber,
-          content: Text(
-            ok
-                ? 'SOS sent to Parent ($source)'
-                : 'SOS triggered ($source) — Parent server offline',
-          ),
+    final ok = await _parentSync.sendAlertReliable(
+      sensor: _sensorData,
+      caption: _descriptionText,
+      imageBytes: _imageBytes,
+      recentImages: frames,
+      location: location,
+      alertMessage: msg,
+      emergencyPhone: _settings.emergencyPhone,
+    );
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: ok ? AppColors.red : AppColors.amber,
+        content: Text(
+          ok
+              ? 'SOS sent to Parent ($source)'
+              : 'SOS triggered ($source) — Parent server offline',
         ),
-      );
-    } finally {
-      _isSendingAlert = false;
-    }
+      ),
+    );
   }
 
   Future<void> _triggerFallAlert(SensorData parsed) async {
-    if (_isSendingAlert) return;
-    _isSendingAlert = true;
-    try {
-      final msg =
-          'FALL DETECTED! Gyro: ${parsed.gyroMagnitude.toStringAsFixed(1)} rad/s, '
-          'Accel: ${parsed.accelMagnitude.toStringAsFixed(1)} m/s²';
-      unawaited(_speakEmergency('Fall detected! Alert sent to parent.'));
-      final location = _cachedLocation ?? await _getQuickLocation();
-      final frames = List<Uint8List>.from(_recentFrames);
-      if (frames.isEmpty && _imageBytes != null) frames.add(_imageBytes!);
+    final msg =
+        'FALL DETECTED! Gyro: ${parsed.gyroMagnitude.toStringAsFixed(1)} rad/s, '
+        'Accel: ${parsed.accelMagnitude.toStringAsFixed(1)} m/s²';
+    _speakEmergency('Fall detected! Alert sent to parent.');
+    final location = await _getQuickLocation();
+    final frames = List<Uint8List>.from(_recentFrames);
+    if (frames.isEmpty && _imageBytes != null) frames.add(_imageBytes!);
 
-      final ok = await _parentSync.sendAlertReliable(
-        sensor: parsed,
-        caption: _descriptionText,
-        imageBytes: _imageBytes,
-        recentImages: frames,
-        location: location,
-        alertMessage: msg,
-        emergencyPhone: _settings.emergencyPhone,
-      );
-      if (!mounted) return;
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: ok ? AppColors.red : AppColors.amber,
-          content: Text(
-            ok
-                ? 'Fall detected! Parent alerted.'
-                : 'Fall detected! Could not reach Parent server.',
-          ),
+    final ok = await _parentSync.sendAlertReliable(
+      sensor: parsed,
+      caption: _descriptionText,
+      imageBytes: _imageBytes,
+      recentImages: frames,
+      location: location,
+      alertMessage: msg,
+      emergencyPhone: _settings.emergencyPhone,
+    );
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: ok ? AppColors.red : AppColors.amber,
+        content: Text(
+          ok
+              ? 'Fall detected! Parent alerted.'
+              : 'Fall detected! Could not reach Parent server.',
         ),
-      );
-    } finally {
-      _isSendingAlert = false;
-    }
+      ),
+    );
   }
 
   Future<void> _speakEmergency(String text) async {
@@ -417,19 +404,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       await _ttsService.speak(text);
     } finally {
       _isSpeaking = false;
-      // Resume auto-describe after emergency speech finishes
-      if (mounted && _settings.autoDescribe && !_isAnalyzing && _hasNewFrame) {
-        _autoDescribeTimer?.cancel();
-        _autoDescribeTimer = Timer(const Duration(milliseconds: 250), () {
-          if (mounted &&
-              _settings.autoDescribe &&
-              !_isAnalyzing &&
-              !_isSpeaking &&
-              _hasNewFrame) {
-            _describeCurrentFrame(speakIfError: false);
-          }
-        });
-      }
     }
   }
 
@@ -492,12 +466,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Smart Glasses'),
+            const Text('Vision Assist'),
             Text(
               '$userName · $_packetCount pkts',
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w400,
+                fontWeight: FontWeight.w500,
                 color: AppColors.inkSecondary,
               ),
             ),
@@ -514,56 +488,68 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
             child: Center(
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 margin: const EdgeInsets.only(right: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(6),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 4,
+                    ),
+                  ],
                 ),
-                child: Text(
-                  pairingCode,
-                  style: AppTheme.mono(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      pairingCode,
+                      style: AppTheme.mono(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Icon(
+                      LucideIcons.copy,
+                      size: 12,
+                      color: AppColors.inkMuted,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
           IconButton(
-            icon: const Icon(LucideIcons.refreshCw, size: 18),
+            icon: const Icon(LucideIcons.refreshCw, size: 19),
             onPressed: _connect,
             tooltip: 'Reconnect',
           ),
           IconButton(
-            icon: const Icon(LucideIcons.settings, size: 18),
+            icon: const Icon(LucideIcons.settings, size: 19),
             onPressed: _openSettings,
             tooltip: 'Settings',
           ),
           IconButton(
-            icon: const Icon(LucideIcons.logOut, size: 18),
+            icon: const Icon(LucideIcons.logOut, size: 19),
             onPressed: widget.onLogout,
             tooltip: 'Logout',
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          // Live Camera Feed
-          CameraFeedBox(
+          // Unified Camera & Live Status Module
+          CameraModule(
             imageBytes: _imageBytes,
             isAnalyzing: _isAnalyzing,
             isConnected: _isConnected,
             emptyText: 'Waiting for ESP32-CAM frame',
             onTap: () => _describeCurrentFrame(speakIfError: true),
-          ),
-          const SizedBox(height: 12),
-
-          // Compact Status Strip
-          CleanSection(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            child: Row(
+            footer: Row(
               children: [
                 Expanded(
                   child: StatusDot(
@@ -598,10 +584,42 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // Scene Description + SOS
-          CleanSection(
+          // Primary Actions Row: Describe Scene + SOS
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: FilledButton.icon(
+                  onPressed: _isAnalyzing
+                      ? null
+                      : () => _describeCurrentFrame(speakIfError: true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                  ),
+                  icon: const Icon(LucideIcons.scanEye, size: 18),
+                  label: Text(_isAnalyzing ? 'Analyzing...' : 'Describe Scene'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton.icon(
+                  onPressed: () => _triggerSos(source: 'App SOS Button'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.red,
+                  ),
+                  icon: const Icon(LucideIcons.siren, size: 18),
+                  label: const Text('SOS'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Moondream1 Scene Description Card
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -611,21 +629,21 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                     const Text(
                       'Scene Description',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.inkSecondary,
                       ),
                     ),
-                    InkWell(
-                      onTap: () => _ttsService.speak(_descriptionText),
-                      borderRadius: BorderRadius.circular(6),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(
-                          LucideIcons.volume2,
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      tooltip: 'Speak description',
+                      onPressed: () => _ttsService.speak(_descriptionText),
+                      icon: const Icon(
+                        LucideIcons.volume2,
+                        size: 18,
+                        color: AppColors.primary,
                       ),
                     ),
                   ],
@@ -635,29 +653,18 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                   _descriptionText,
                   style: const TextStyle(
                     fontSize: 15.5,
+                    fontWeight: FontWeight.w500,
                     color: AppColors.ink,
                     height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.red,
-                    ),
-                    onPressed: () => _triggerSos(source: 'App SOS Button'),
-                    icon: const Icon(LucideIcons.siren, size: 17),
-                    label: const Text('Send SOS Alert'),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // Sensor Telemetry
-          CleanSection(
+          // MPU6050 Telemetry Card
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -665,34 +672,46 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Sensor Telemetry',
+                      'Motion & Hardware',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.inkSecondary,
                       ),
                     ),
-                    Text(
-                      btnPressed ? 'GPIO 13: Pressed' : 'GPIO 13: Idle',
-                      style: AppTheme.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
                         color: btnPressed
-                            ? AppColors.primary
-                            : AppColors.inkSecondary,
+                            ? AppColors.primary.withValues(alpha: 0.1)
+                            : AppColors.surfaceInput,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        btnPressed ? 'GPIO 13 · PRESSED' : 'GPIO 13 · IDLE',
+                        style: AppTheme.mono(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: btnPressed
+                              ? AppColors.primary
+                              : AppColors.inkSecondary,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                SensorReadoutTable(sensor: _sensorData),
+                SensorSummary(sensor: _sensorData),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // ESP32 Host / IP Connection Bar
-          CleanSection(
+          // ESP32 Host / IP Connection Card
+          AppCard(
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
@@ -710,15 +729,13 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                     onSubmitted: (_) => _connectFromField(),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 FilledButton(
                   onPressed: _connectFromField,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
+                    backgroundColor: AppColors.ink,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                   child: const Text('Connect'),
                 ),

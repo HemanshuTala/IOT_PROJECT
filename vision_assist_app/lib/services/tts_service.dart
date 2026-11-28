@@ -5,6 +5,10 @@ class TtsService {
   final FlutterTts _tts = FlutterTts();
   bool _initialized = false;
   Completer<void>? _speakCompleter;
+  int _speakEpoch = 0;
+  bool _isSpeaking = false;
+
+  bool get isSpeaking => _isSpeaking;
 
   Future<void> init({double speechRate = 0.5}) async {
     if (!_initialized) {
@@ -44,27 +48,41 @@ class TtsService {
     if (!_initialized) {
       await init();
     }
+    final myEpoch = ++_speakEpoch;
+    _isSpeaking = true;
+
     if (_speakCompleter != null && !_speakCompleter!.isCompleted) {
       _speakCompleter!.complete();
     }
     await _tts.stop();
 
+    // If another speak() call already superseded this one while stopping, bail out
+    if (myEpoch != _speakEpoch) return;
+
     final completer = Completer<void>();
     _speakCompleter = completer;
 
-    final res = await _tts.speak(clean);
-    if (res != 1 && !completer.isCompleted) {
-      completer.complete();
+    try {
+      final res = await _tts.speak(clean);
+      if (res != 1 && !completer.isCompleted) {
+        completer.complete();
+      }
+      await completer.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          if (!completer.isCompleted) completer.complete();
+        },
+      );
+    } finally {
+      if (myEpoch == _speakEpoch) {
+        _isSpeaking = false;
+      }
     }
-    await completer.future.timeout(
-      const Duration(seconds: 20),
-      onTimeout: () {
-        if (!completer.isCompleted) completer.complete();
-      },
-    );
   }
 
   Future<void> stop() async {
+    _speakEpoch++;
+    _isSpeaking = false;
     if (_speakCompleter != null && !_speakCompleter!.isCompleted) {
       _speakCompleter!.complete();
     }

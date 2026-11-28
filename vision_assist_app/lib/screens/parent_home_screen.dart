@@ -109,11 +109,10 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
       await channel.ready;
 
       _channel = channel;
-      final linkedName =
-          widget.session.account.linkedUser?.name ?? 'Child';
+      final linkedName = widget.session.account.linkedUser?.name ?? 'Child';
       setState(() {
         _isConnected = true;
-        _statusText = 'Monitoring $linkedName';
+        _statusText = 'Connected to $linkedName';
       });
 
       _subscription = _channel!.stream.listen(
@@ -213,7 +212,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
               '$parentName → $childName',
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 color: AppColors.parentPrimary,
               ),
             ),
@@ -221,7 +220,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.link, size: 18),
+            icon: const Icon(LucideIcons.link, size: 19),
             tooltip: 'Change Linked User',
             onPressed: () {
               Navigator.of(context).push(
@@ -241,7 +240,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(LucideIcons.refreshCw, size: 18),
+            icon: const Icon(LucideIcons.refreshCw, size: 19),
             onPressed: () {
               _loadInitialStatus();
               _connect();
@@ -249,21 +248,21 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
             tooltip: 'Reconnect',
           ),
           IconButton(
-            icon: const Icon(LucideIcons.logOut, size: 18),
+            icon: const Icon(LucideIcons.logOut, size: 19),
             onPressed: widget.onLogout,
             tooltip: 'Logout',
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           if (_activeAlert != null) ...[
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppColors.red,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
@@ -293,21 +292,15 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
           ],
 
-          // Live Camera Feed
-          CameraFeedBox(
+          // Unified Camera & Live Status Module
+          CameraModule(
             imageBytes: _imageBytes,
             isConnected: _isConnected,
             emptyText: 'Waiting for live view from $childName',
-          ),
-          const SizedBox(height: 12),
-
-          // Connection Status Strip
-          CleanSection(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            child: Row(
+            footer: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
@@ -328,17 +321,17 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
           // Scene Description
-          CleanSection(
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Scene Description',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: AppColors.inkSecondary,
                   ),
@@ -348,6 +341,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                   _latestCaption,
                   style: const TextStyle(
                     fontSize: 15.5,
+                    fontWeight: FontWeight.w500,
                     color: AppColors.ink,
                     height: 1.45,
                   ),
@@ -355,10 +349,10 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
           // Telemetry
-          CleanSection(
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -368,32 +362,44 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                     const Text(
                       'Glasses Telemetry',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.inkSecondary,
                       ),
                     ),
-                    Text(
-                      _sensor.btn ? 'BTN: Pressed' : 'BTN: Idle',
-                      style: AppTheme.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
                         color: _sensor.btn
-                            ? AppColors.parentPrimary
-                            : AppColors.inkSecondary,
+                            ? AppColors.parentPrimary.withValues(alpha: 0.1)
+                            : AppColors.surfaceInput,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _sensor.btn ? 'BTN · PRESSED' : 'BTN · IDLE',
+                        style: AppTheme.mono(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: _sensor.btn
+                              ? AppColors.parentPrimary
+                              : AppColors.inkSecondary,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                SensorReadoutTable(sensor: _sensor),
+                SensorSummary(sensor: _sensor),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
           // Alert History
-          CleanSection(
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -403,7 +409,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                     const Text(
                       'Alert History',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.inkSecondary,
                       ),
