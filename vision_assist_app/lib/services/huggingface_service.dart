@@ -133,6 +133,20 @@ class HuggingFaceService {
 
       return HuggingFaceResult(success: true, text: extracted);
     } catch (e) {
+      final err = e.toString();
+      if (err.contains('SocketException') ||
+          err.contains('Failed host lookup')) {
+        return const HuggingFaceResult(
+          success: false,
+          text: 'No internet connection — retrying when online.',
+        );
+      }
+      if (err.contains('TimeoutException')) {
+        return const HuggingFaceResult(
+          success: false,
+          text: 'Model timed out — retrying next frame.',
+        );
+      }
       return HuggingFaceResult(
         success: false,
         text: 'Failed to reach model: $e',

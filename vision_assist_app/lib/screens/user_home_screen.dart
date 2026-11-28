@@ -111,7 +111,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     _parentSyncTimer?.cancel();
     _parentSyncTimer = Timer.periodic(
       const Duration(seconds: 2),
-      (_) => _broadcastStateToParent(includeImage: true),
+      (_) => _broadcastStateToParent(includeImage: false),
     );
   }
 
@@ -319,7 +319,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
     if (mounted && _settings.autoDescribe && _hasNewFrame) {
       final delay = result.success
-          ? const Duration(milliseconds: 200)
+          ? const Duration(milliseconds: 50)
           : const Duration(seconds: 2);
       _autoDescribeTimer?.cancel();
       _autoDescribeTimer = Timer(delay, () {
@@ -418,8 +418,14 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       if (!await Permission.phone.isGranted) {
         await Permission.phone.request();
       }
-      final called = await FlutterPhoneDirectCaller.callNumber(phone);
-      if (called != true && mounted) {
+      const callChannel = MethodChannel('com.iotglasses.vision_assist_app/call');
+      var called =
+          await callChannel.invokeMethod<bool>('placeDirectCall', {'number': phone}) ??
+              false;
+      if (!called) {
+        called = await FlutterPhoneDirectCaller.callNumber(phone) ?? false;
+      }
+      if (!called && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: AppColors.red,

@@ -29,7 +29,7 @@ class AppSettings {
     this.autoDescribe = true,
     this.autoDescribeIntervalSec = 5,
     this.speakAutomatically = true,
-    this.speechRate = 0.5,
+    this.speechRate = 0.62,
     this.emergencyPhone = '',
   });
 
@@ -88,12 +88,12 @@ class AppSettings {
       autoDescribe: (json['autoDescribe'] as bool?) ?? true,
       autoDescribeIntervalSec: (json['autoDescribeIntervalSec'] as int?) ?? 5,
       speakAutomatically: (json['speakAutomatically'] as bool?) ?? true,
-      speechRate: ((json['speechRate'] as num?) ?? 0.5).toDouble(),
+      speechRate: ((json['speechRate'] as num?) ?? 0.62).toDouble(),
       emergencyPhone: (json['emergencyPhone'] as String?) ?? '',
     );
   }
 
-  static const _prefsKey = 'vision_assist_unified_settings_v6';
+  static const _prefsKey = 'vision_assist_unified_settings_v7';
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
