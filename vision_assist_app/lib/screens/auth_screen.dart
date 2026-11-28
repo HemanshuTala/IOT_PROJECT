@@ -25,6 +25,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _authService = AuthService();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   late TextEditingController _backendCtrl;
 
@@ -44,12 +45,22 @@ class _AuthScreenState extends State<AuthScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
+    _phoneCtrl.dispose();
     _passwordCtrl.dispose();
     _backendCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_isRegister &&
+        _selectedRole == 'parent' &&
+        _phoneCtrl.text.trim().length < 10) {
+      setState(() {
+        _error = 'Please enter a valid parent phone number for emergency calls.';
+      });
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
@@ -67,6 +78,7 @@ class _AuthScreenState extends State<AuthScreen> {
               email: _emailCtrl.text,
               password: _passwordCtrl.text,
               role: _selectedRole,
+              phone: _selectedRole == 'parent' ? _phoneCtrl.text.trim() : null,
             )
           : await _authService.login(
               backendUrl: backendUrl,
@@ -203,16 +215,34 @@ class _AuthScreenState extends State<AuthScreen> {
                           duration: const Duration(milliseconds: 200),
                           curve: Curves.easeOut,
                           child: _isRegister
-                              ? Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: TextField(
-                                    controller: _nameCtrl,
-                                    decoration: InputDecoration(
-                                      labelText: isParent
-                                          ? 'Parent Name'
-                                          : 'User Name',
+                              ? Column(
+                                  children: [
+                                    Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: TextField(
+                                        controller: _nameCtrl,
+                                        decoration: InputDecoration(
+                                          labelText: isParent
+                                              ? 'Parent Name'
+                                              : 'User Name',
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    if (isParent)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 12),
+                                        child: TextField(
+                                          controller: _phoneCtrl,
+                                          keyboardType: TextInputType.phone,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Parent Phone Number',
+                                            hintText: 'e.g. 9624625899',
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 )
                               : const SizedBox.shrink(),
                         ),

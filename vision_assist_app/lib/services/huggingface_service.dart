@@ -432,12 +432,25 @@ class HuggingFaceService {
       );
     }
 
-    final concise = extracted
+    var concise = extracted
         .replaceFirst(
-            RegExp(r'^(In the image,?\s*|The image shows\s*|This image shows\s*)',
+            RegExp(
+                r'^(In the image,?\s*|The image shows\s*|This image shows\s*|The image captures\s*|This image captures\s*)',
                 caseSensitive: false),
             '')
         .trim();
+
+    // Florence-2 often returns a multi-sentence paragraph; keep only the first sentence
+    // and cap at 120 chars so TTS stays fast and clear for blind users.
+    final sentenceEnd = concise.indexOf(RegExp(r'[.!?](\s|$)'));
+    if (sentenceEnd > 0) {
+      concise = concise.substring(0, sentenceEnd + 1).trim();
+    }
+    if (concise.length > 120) {
+      final cut = concise.lastIndexOf(' ', 117);
+      concise = '${concise.substring(0, cut > 40 ? cut : 117).trim()}...';
+    }
+
     return HuggingFaceResult(
       success: true,
       text: concise.isNotEmpty
