@@ -61,14 +61,15 @@ class SensorData {
 
   double get gyroMagnitude => sqrt(gx * gx + gy * gy + gz * gz);
 
-  /// Detects a fall or sudden impact using both gyroscope and accelerometer:
-  /// - High impact acceleration (> 22 m/s², ~2.2g)
-  /// - Sudden gyroscopic rotation (> 3.5 rad/s) paired with impact or free-fall
-  /// - Extreme gyroscopic tumble (> 6.0 rad/s)
+  /// Detects a fall, drop, or tilt using gyroscope and accelerometer:
+  /// - Moderate/high impact (> 15.5 m/s²) or free-fall (< 5.5 m/s²)
+  /// - Rotational fall/tilt (> 2.0 rad/s, ~115 deg/s)
+  /// - Combined gentle rotation (> 1.1 rad/s) with accel shift (> 12.0 or < 7.5 m/s²)
   bool get isFallDetected =>
-      accelMagnitude > 22.0 ||
-      gyroMagnitude > 6.0 ||
-      (gyroMagnitude > 3.5 && (accelMagnitude > 14.0 || accelMagnitude < 4.5));
+      accelMagnitude > 15.5 ||
+      accelMagnitude < 5.5 ||
+      gyroMagnitude > 2.0 ||
+      (gyroMagnitude > 1.1 && (accelMagnitude > 12.0 || accelMagnitude < 7.5));
 
   bool get isPossibleImpact => isFallDetected;
 }
