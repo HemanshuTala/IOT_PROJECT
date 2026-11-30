@@ -69,6 +69,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   DateTime _analyzeStartedAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _watchdogTimer;
   Timer? _reconnectTimer;
+  bool _hwSosLatched = false;
+  Timer? _hwSosLatchTimer;
 
   // ── Latency optimizations ─────────────────────────────────────────────────
   /// Average brightness of the last frame that was actually analyzed.
@@ -312,6 +314,11 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     if (risingEdge &&
         now.difference(_lastButtonDescribe) > const Duration(seconds: 3)) {
       _lastButtonDescribe = now;
+      setState(() => _hwSosLatched = true);
+      _hwSosLatchTimer?.cancel();
+      _hwSosLatchTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) setState(() => _hwSosLatched = false);
+      });
       _triggerSos(source: 'Hardware Button (GPIO 13)');
     }
 
@@ -623,6 +630,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     _autoDescribeTimer?.cancel();
     _watchdogTimer?.cancel();
     _parentSyncTimer?.cancel();
+    _hwSosLatchTimer?.cancel();
     _hostController.dispose();
     _disconnect();
     _hfService.dispose();
@@ -872,18 +880,22 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: btnPressed
-                            ? AppColors.primary.withValues(alpha: 0.1)
+                        color: (btnPressed || _hwSosLatched)
+                            ? AppColors.red.withValues(alpha: 0.14)
                             : AppColors.surfaceInput,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        btnPressed ? 'GPIO 13 · PRESSED' : 'GPIO 13 · IDLE',
+                        btnPressed
+                            ? 'GPIO 13 · PRESSED'
+                            : (_hwSosLatched
+                                ? 'GPIO 13 · SOS CLICKED'
+                                : 'GPIO 13 · IDLE'),
                         style: AppTheme.mono(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          color: btnPressed
-                              ? AppColors.primary
+                          color: (btnPressed || _hwSosLatched)
+                              ? AppColors.red
                               : AppColors.inkSecondary,
                         ),
                       ),
