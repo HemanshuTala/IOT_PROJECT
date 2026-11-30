@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
@@ -68,6 +69,52 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   DateTime _analyzeStartedAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _watchdogTimer;
   Timer? _reconnectTimer;
+
+  // ── Latency optimizations ─────────────────────────────────────────────────
+  /// Average brightness of the last frame that was actually analyzed.
+  double _lastAnalyzedBrightness = -1;
+  /// Accelerometer magnitude snapshot when we last ran the AI.
+  double _lastAnalyzedAccelMag = 0;
+  /// Gyro magnitude snapshot when we last ran the AI.
+  double _lastAnalyzedGyroMag = 0;
+  /// Cached description used when scene has not changed enough to re-query.
+  String _cachedDescription = '';
+
+  // Returns true if the new frame is visually similar enough AND the user
+  // hasn't moved much since the last AI call → safe to skip.
+  bool _shouldSkipAnalysis(Uint8List bytes) {
+    // Sample every 8th byte of the JPEG payload for a fast brightness estimate.
+    int sum = 0;
+    final step = max(1, bytes.length ~/ 128);
+    for (int i = 0; i < bytes.length; i += step) {
+      sum += bytes[i];
+    }
+    final brightness = sum / (bytes.length / step);
+    final brightnessDiff = (brightness - _lastAnalyzedBrightness).abs();
+
+    final accelMag = _sensorData.accelMagnitude;
+    final gyroMag  = _sensorData.gyroMagnitude;
+    final accelDiff = (accelMag - _lastAnalyzedAccelMag).abs();
+    final gyroDiff  = (gyroMag  - _lastAnalyzedGyroMag ).abs();
+
+    // Skip if brightness barely changed AND motion is low.
+    return _lastAnalyzedBrightness >= 0 &&
+        brightnessDiff < 12 &&          // <5% luminance change (0-255 scale)
+        accelDiff < 0.8 &&              // <0.8 m/s² accel change
+        gyroDiff  < 0.4 &&              // <0.4 rad/s gyro change
+        _cachedDescription.isNotEmpty;
+  }
+
+  void _updateAnalysisSnapshot(Uint8List bytes) {
+    int sum = 0;
+    final step = max(1, bytes.length ~/ 128);
+    for (int i = 0; i < bytes.length; i += step) {
+      sum += bytes[i];
+    }
+    _lastAnalyzedBrightness = sum / (bytes.length / step);
+    _lastAnalyzedAccelMag   = _sensorData.accelMagnitude;
+    _lastAnalyzedGyroMag    = _sensorData.gyroMagnitude;
+  }
 
   @override
   void initState() {
@@ -287,6 +334,11 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       return;
     }
 
+    if (!speakIfError && _shouldSkipAnalysis(bytes)) {
+      _hasNewFrame = false;
+      return;
+    }
+
     _hasNewFrame = false;
     _analyzeStartedAt = DateTime.now();
     setState(() => _isAnalyzing = true);
@@ -305,6 +357,10 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     }
 
     if (!mounted) return;
+    if (result.success) {
+      _updateAnalysisSnapshot(bytes);
+      _cachedDescription = result.text;
+    }
     setState(() {
       _descriptionText = result.text;
       if (result.latencyInfo.isNotEmpty) {
