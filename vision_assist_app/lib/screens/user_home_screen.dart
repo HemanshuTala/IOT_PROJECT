@@ -71,6 +71,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   Timer? _reconnectTimer;
   bool _hwSosLatched = false;
   Timer? _hwSosLatchTimer;
+  DateTime _lastPacketAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   // ── Latency optimizations ─────────────────────────────────────────────────
   /// Average brightness of the last frame that was actually analyzed.
@@ -144,7 +145,16 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
     _watchdogTimer?.cancel();
     _watchdogTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (!mounted || !_settings.autoDescribe) return;
+      if (!mounted) return;
+      if (_isConnected &&
+          DateTime.now().difference(_lastPacketAt) >
+              const Duration(seconds: 7)) {
+        _subscription?.cancel();
+        _channel?.sink.close();
+        _stopAnalysisOnDisconnect('Disconnected');
+        return;
+      }
+      if (!_isConnected || !_settings.autoDescribe) return;
       if (_isAnalyzing &&
           DateTime.now().difference(_analyzeStartedAt) >
               const Duration(seconds: 30)) {
@@ -167,6 +177,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   void _onImageReceived(Uint8List bytes) {
     final now = DateTime.now();
+    _lastPacketAt = now;
     if (now.difference(_lastFrameBuffered) >= const Duration(milliseconds: 250)) {
       _lastFrameBuffered = now;
       _recentFrames.add(bytes);
@@ -248,6 +259,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
       _channel = channel;
       _reconnectTimer?.cancel();
+      _lastPacketAt = DateTime.now();
       setState(() {
         _isConnected = true;
         _statusText = 'Glasses connected';
@@ -268,27 +280,30 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
           }
         },
         onError: (error) {
-          setState(() {
-            _isConnected = false;
-            _statusText = 'Stream error';
-          });
-          _scheduleReconnect();
+          _stopAnalysisOnDisconnect('Stream error');
         },
         onDone: () {
-          setState(() {
-            _isConnected = false;
-            _statusText = 'Disconnected';
-          });
-          _scheduleReconnect();
+          _stopAnalysisOnDisconnect('Disconnected');
         },
       );
     } catch (e) {
-      setState(() {
-        _isConnected = false;
-        _statusText = 'Connection failed';
-      });
-      _scheduleReconnect();
+      _stopAnalysisOnDisconnect('Connection failed');
     }
+  }
+
+  void _stopAnalysisOnDisconnect(String status) {
+    _autoDescribeTimer?.cancel();
+    _hasNewFrame = false;
+    _ttsService.stop();
+    if (!mounted) return;
+    setState(() {
+      _isConnected = false;
+      _isAnalyzing = false;
+      _isSpeaking = false;
+      _statusText = status;
+      _descriptionText = 'Glasses disconnected. Waiting for ESP32-CAM...';
+    });
+    _scheduleReconnect();
   }
 
   void _scheduleReconnect() {
@@ -303,6 +318,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   void _handleSensorUpdate(SensorData parsed) {
     final now = DateTime.now();
+    _lastPacketAt = now;
     final risingEdge = parsed.btn && !_prevBtnPressed;
     _prevBtnPressed = parsed.btn;
 
@@ -330,6 +346,14 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   }
 
   Future<void> _describeCurrentFrame({bool speakIfError = true}) async {
+    if (!_isConnected) {
+      const msg = 'Glasses disconnected. Connect ESP32-CAM to analyze.';
+      setState(() => _descriptionText = msg);
+      if (speakIfError && _settings.speakAutomatically) {
+        await _ttsService.speak(msg);
+      }
+      return;
+    }
     if (_isAnalyzing || _isSpeaking) return;
     final bytes = _imageBytes;
     if (bytes == null || bytes.isEmpty) {
@@ -363,7 +387,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       }
     }
 
-    if (!mounted) return;
+    if (!mounted || !_isConnected) return;
     if (result.success) {
       _updateAnalysisSnapshot(bytes);
       _cachedDescription = result.text;
