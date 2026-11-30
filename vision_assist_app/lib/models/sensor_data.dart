@@ -20,7 +20,22 @@ class SensorData {
     this.btn = false,
   });
 
+  static bool _parseBoolFlag(dynamic val) {
+    if (val is bool) return val;
+    if (val is num) return val != 0;
+    if (val is String) {
+      final s = val.trim().toLowerCase();
+      return s == 'true' || s == '1' || s == 'pressed' || s == 'on' || s == 'high';
+    }
+    return false;
+  }
+
   factory SensorData.fromJson(Map<String, dynamic> json) {
+    final rawBtn = json['btn'] ??
+        json['sos'] ??
+        json['button'] ??
+        json['gpio13'] ??
+        json['SOS'];
     return SensorData(
       ax: ((json['ax'] as num?) ?? 0).toDouble(),
       ay: ((json['ay'] as num?) ?? 0).toDouble(),
@@ -28,7 +43,7 @@ class SensorData {
       gx: ((json['gx'] as num?) ?? 0).toDouble(),
       gy: ((json['gy'] as num?) ?? 0).toDouble(),
       gz: ((json['gz'] as num?) ?? 0).toDouble(),
-      btn: json['btn'] == true,
+      btn: _parseBoolFlag(rawBtn),
     );
   }
 

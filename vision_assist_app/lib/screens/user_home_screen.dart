@@ -271,6 +271,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       _subscription = _channel!.stream.listen(
         (message) {
           if (message is String) {
+            debugPrint('[ESP SENSOR] $message');
             final decoded = jsonDecode(message) as Map<String, dynamic>;
             _handleSensorUpdate(SensorData.fromJson(decoded));
           } else if (message is Uint8List) {
@@ -540,6 +541,9 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   Future<void> _triggerSos({required String source}) async {
     final msg = 'SOS ALERT ($source): User needs immediate help!';
+    if (mounted) {
+      setState(() => _descriptionText = 'SOS ALERT ($source) — Calling parent...');
+    }
     final speechFuture = _speakEmergency('SOS alert sent. Calling parent.');
     final location = _cachedLocation ?? await _getQuickLocation();
     final frames = List<Uint8List>.from(_recentFrames);
