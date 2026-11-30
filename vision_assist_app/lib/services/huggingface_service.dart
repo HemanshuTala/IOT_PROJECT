@@ -51,7 +51,7 @@ class HuggingFaceService {
   }
 
   static const _defaultPrompt =
-      'Briefly describe what is directly ahead in the scene, including any people, objects, furniture, or clear path and where they are (left, right, or center). Describe only what is clearly visible.';
+      'Describe what is in front of the camera in one short sentence.';
 
   /// Formats any model output into 1 short, eye-level sentence for TTS.
   String _formatForBlindUser(String raw, {bool addAheadPrefix = false}) {
@@ -59,9 +59,10 @@ class HuggingFaceService {
         .replaceFirst(
             RegExp(
                 r'^(In the image,?\s*|The image shows\s*|This image shows\s*|'
+                r'The image is\s*|This image is\s*|'
                 r'The image captures\s*|This image captures\s*|'
-                r'In this photo,?\s*|The photo shows\s*|'
-                r'A view of\s*|Looking at\s*)',
+                r'In this photo,?\s*|The photo shows\s*|The photo is\s*|'
+                r'A view of\s*|Looking at\s*|It shows\s*)',
                 caseSensitive: false),
             '')
         .trim();
