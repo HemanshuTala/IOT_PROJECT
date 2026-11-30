@@ -72,6 +72,9 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   bool _hwSosLatched = false;
   Timer? _hwSosLatchTimer;
   DateTime _lastPacketAt = DateTime.fromMillisecondsSinceEpoch(0);
+  String _networkLabel = 'Net: Checking';
+  Color _networkColor = AppColors.inkMuted;
+  Timer? _networkTimer;
 
   // ── Latency optimizations ─────────────────────────────────────────────────
   /// Average brightness of the last frame that was actually analyzed.
@@ -134,6 +137,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       authToken: widget.session.token,
     );
     _configureTimers();
+    _checkNetworkHealth();
     await Permission.phone.request();
     _getQuickLocation();
     _fetchLinkedParentPhone();
@@ -173,6 +177,39 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       const Duration(seconds: 2),
       (_) => _broadcastStateToParent(includeImage: false),
     );
+
+    _networkTimer?.cancel();
+    _networkTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _checkNetworkHealth(),
+    );
+  }
+
+  Future<void> _checkNetworkHealth() async {
+    final sw = Stopwatch()..start();
+    try {
+      await http
+          .head(Uri.parse('https://vikhyatk-moondream1.hf.space/'))
+          .timeout(const Duration(seconds: 4));
+      sw.stop();
+      if (!mounted) return;
+      final ms = sw.elapsedMilliseconds;
+      setState(() {
+        if (ms <= 2000) {
+          _networkLabel = 'Net: Good';
+          _networkColor = AppColors.green;
+        } else {
+          _networkLabel = 'Net: Slow';
+          _networkColor = AppColors.amber;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _networkLabel = 'Net: Offline';
+        _networkColor = AppColors.red;
+      });
+    }
   }
 
   void _onImageReceived(Uint8List bytes) {
@@ -375,6 +412,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     _analyzeStartedAt = DateTime.now();
     setState(() => _isAnalyzing = true);
 
+    final netSw = Stopwatch()..start();
     late HuggingFaceResult result;
     try {
       result = await _hfService.analyzeImage(
@@ -383,18 +421,42 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         authToken: widget.session.token,
       );
     } finally {
+      netSw.stop();
       if (mounted) {
         setState(() => _isAnalyzing = false);
       }
     }
 
     if (!mounted || !_isConnected) return;
+    final elapsed = netSw.elapsedMilliseconds;
+    String nextNetLabel = _networkLabel;
+    Color nextNetColor = _networkColor;
     if (result.success) {
       _updateAnalysisSnapshot(bytes);
       _cachedDescription = result.text;
+      if (elapsed <= 4500) {
+        nextNetLabel = 'Net: Good';
+        nextNetColor = AppColors.green;
+      } else if (elapsed <= 9000) {
+        nextNetLabel = 'Net: Slow';
+        nextNetColor = AppColors.amber;
+      } else {
+        nextNetLabel = 'Net: Poor';
+        nextNetColor = AppColors.red;
+      }
+    } else if (result.text.contains('No internet') ||
+        result.text.contains('SocketException') ||
+        result.text.contains('Failed host lookup')) {
+      nextNetLabel = 'Net: Offline';
+      nextNetColor = AppColors.red;
+    } else if (result.text.contains('timed out')) {
+      nextNetLabel = 'Net: Poor';
+      nextNetColor = AppColors.red;
     }
     setState(() {
       _descriptionText = result.text;
+      _networkLabel = nextNetLabel;
+      _networkColor = nextNetColor;
       if (result.latencyInfo.isNotEmpty) {
         _latencyText = result.latencyInfo;
       }
@@ -659,6 +721,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     _watchdogTimer?.cancel();
     _parentSyncTimer?.cancel();
     _hwSosLatchTimer?.cancel();
+    _networkTimer?.cancel();
     _hostController.dispose();
     _disconnect();
     _hfService.dispose();
@@ -774,7 +837,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                   width: 1,
                   height: 16,
                   color: AppColors.divider,
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
                 ),
                 Expanded(
                   child: GestureDetector(
@@ -792,6 +855,20 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                           ? 'Parent synced'
                           : 'Parent offline',
                     ),
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 16,
+                  color: AppColors.divider,
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                GestureDetector(
+                  onTap: _checkNetworkHealth,
+                  child: StatusDot(
+                    active: true,
+                    activeColor: _networkColor,
+                    label: _networkLabel,
                   ),
                 ),
               ],
