@@ -51,7 +51,7 @@ class HuggingFaceService {
   }
 
   static const _defaultPrompt =
-      'Describe only what you actually see directly ahead in 1 short sentence, like human eyes. Do not guess or mention anything that is not clearly visible.';
+      'Briefly describe what is directly ahead in the scene, including any people, objects, furniture, or clear path and where they are (left, right, or center). Describe only what is clearly visible.';
 
   /// Formats any model output into 1 short, eye-level sentence for TTS.
   String _formatForBlindUser(String raw, {bool addAheadPrefix = false}) {
@@ -70,9 +70,9 @@ class HuggingFaceService {
     if (sentenceEnd > 0) {
       concise = concise.substring(0, sentenceEnd + 1).trim();
     }
-    if (concise.length > 120) {
-      final cut = concise.lastIndexOf(' ', 117);
-      concise = '${concise.substring(0, cut > 40 ? cut : 117).trim()}...';
+    if (concise.length > 160) {
+      final cut = concise.lastIndexOf(' ', 157);
+      concise = '${concise.substring(0, cut > 40 ? cut : 157).trim()}...';
     }
     if (concise.isEmpty) return raw.trim();
 
