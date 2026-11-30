@@ -51,7 +51,7 @@ class HuggingFaceService {
   }
 
   static const _defaultPrompt =
-      'Describe what is ahead for a person walking, including doors, stairs, vehicles, or people.';
+      'Describe only what you actually see directly ahead in 1 short sentence, like human eyes. Do not guess or mention anything that is not clearly visible.';
 
   /// Formats any model output into 1 short, eye-level sentence for TTS.
   String _formatForBlindUser(String raw, {bool addAheadPrefix = false}) {
